@@ -6,6 +6,10 @@
 
 任务 SwiftFormat/diff 和本地化检查通过；Xcode 27.1、arm64/iOS 17 无签名 build-for-testing 通过（App、Widget、分享扩展、测试目标）。新增 12 项回归涵盖范围隔离、刷新关联、旧库可选字段升级及旧 JSON 读取，仅编译未执行。未启动 Simulator、未执行 XCTest；真机通知、升级、权限与视觉待所有者验收，不自动合并或发布。
 
+## iOS 3.2.9 未排课学期修复（2026-12-04）
+
+iOS 严格识别学校尚未排课学期的表头与空实验实习行，继续寻找最新有课学期；损坏或非空未知页面仍失败并保留缓存。新增样本仅用于 iOS 定向测试，共享契约及 Android 不变。HWF 的真实学校刷新已由所有者确认成功，个人记录检查及自动化证据见 [排查记录](../logs/2026-12-04-ios-unpublished-timetable-term.md)。源码 3.2.9 / build 1；最终 Archive 与商店发布由所有者另行完成。
+
 ## iOS 3.2.8 图片保存与课表纠错（2026-11-22，待验收）
 
 独立分支 [#88](https://github.com/IsaacHuo/MyLeafy/issues/88) / [草稿 PR #87](https://github.com/IsaacHuo/MyLeafy/pull/87) 增加社区原文件保存、重叠教室排课及已发行关联键迁移；详情 2×2、时间设置顺序、启动横滑与 0.14 秒回到动画同步调整。iCloud 记录字段、SwiftData schema、Widget archive 和共享协议形状未改变。Android、VPN 和服务端本轮未修改，不将 iOS 证据扩大到其他端。

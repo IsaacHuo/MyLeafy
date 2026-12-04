@@ -606,7 +606,27 @@ class HTMLParser {
         let weekdays = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
         guard headerCells.count == totalDays + 1,
               try headerCells.dropFirst().map({ try $0.text() }) == weekdays else {
-            throw HTMLParserError.tableRowsUnparseable("课表")
+            throw TimetableParsingDiagnostics.failure("header", table: timetableTable)
+        }
+
+        // 尚未排课的学期没有节次行，学校只返回完整星期表头和空实验实习行。
+        // 单独确认这一结构，不能把缺失节次行的残缺课表当作空课表。
+        if rows.count == 2, let footer = rows.last {
+            let cells = footer.children().array()
+            if cells.count == 2,
+               cells[0].tagName() == "th", cells[1].tagName() == "td",
+               try cells[0].text() == "实验实习安排:",
+               try cells[1].attr("colspan") == String(totalDays),
+               try cells[1].text().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               cells[1].children().isEmpty(),
+               try (headerCells + cells).allSatisfy({ cell in
+                   let rowspan = try cell.attr("rowspan")
+                   let colspan = try cell.attr("colspan")
+                   return (rowspan.isEmpty || rowspan == "1")
+                       && (cell === cells[1] || colspan.isEmpty || colspan == "1")
+               }) {
+                return []
+            }
         }
 
         let periodRows = try rows.dropFirst().filter { row in
@@ -615,7 +635,7 @@ class HTMLParser {
             return try cells.first?.text().contains("实验实习安排") != true
         }
         guard periodRows.count == durationSlots.count else {
-            throw HTMLParserError.tableRowsUnparseable("课表")
+            throw TimetableParsingDiagnostics.failure("period-row-count", table: timetableTable)
         }
 
         var weeklySchedule = makeEmptyWeeklyMatrix()
@@ -633,7 +653,7 @@ class HTMLParser {
                       let rowspan = try cell.attr("rowspan")
                       return (colspan.isEmpty || colspan == "1") && (rowspan.isEmpty || rowspan == "1")
                   }) else {
-                throw HTMLParserError.tableRowsUnparseable("课表")
+                throw TimetableParsingDiagnostics.failure("period-row-shape", table: timetableTable, row: rowIndex)
             }
 
             for (dayIndex, cell) in cells.dropFirst().enumerated() {
@@ -642,22 +662,42 @@ class HTMLParser {
                 let cellText = try cell.text().trimmingCharacters(in: .whitespacesAndNewlines)
                 if blocks.isEmpty && cellText.isEmpty { continue }
                 guard blocks.count == 1, let block = blocks.first else {
-                    throw HTMLParserError.tableRowsUnparseable("课表")
+                    throw TimetableParsingDiagnostics.failure(
+                        "detail-count",
+                        table: timetableTable,
+                        row: rowIndex,
+                        column: dayIndex + 1
+                    )
                 }
                 if try block.text().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     guard cellText.isEmpty else {
-                        throw HTMLParserError.tableRowsUnparseable("课表")
+                        throw TimetableParsingDiagnostics.failure(
+                            "empty-detail-with-content",
+                            table: timetableTable,
+                            row: rowIndex,
+                            column: dayIndex + 1
+                        )
                     }
                     continue
                 }
 
                 let parsedBlocks = try parseStudentBlock(block, duration: duration)
                 guard !parsedBlocks.isEmpty else {
-                    throw HTMLParserError.tableRowsUnparseable("课表")
+                    throw TimetableParsingDiagnostics.failure(
+                        "course-blocks",
+                        table: timetableTable,
+                        row: rowIndex,
+                        column: dayIndex + 1
+                    )
                 }
                 for (data, weeks) in parsedBlocks {
                     guard !data.courseName.isEmpty, weeks.contains(where: { (1 ... totalWeeks).contains($0) }) else {
-                        throw HTMLParserError.tableRowsUnparseable("课表")
+                        throw TimetableParsingDiagnostics.failure(
+                            "course-weeks",
+                            table: timetableTable,
+                            row: rowIndex,
+                            column: dayIndex + 1
+                        )
                     }
 
                     for week in weeks where (1 ... totalWeeks).contains(week) {

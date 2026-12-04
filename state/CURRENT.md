@@ -6,6 +6,8 @@ Last verified: 2026-10-23 (Android three-tab/parity batch verified on API 36 emu
 
 ## Current Focus
 
+- **iOS 3.2.9 课表刷新修复（2026-12-04）**：学校新增未排课学期后返回仅表头与空实验实习行，原七行节次校验阻断最新有课学期发现。现只将严格确认的该结构识别为可信空结果，其他结构异常继续失败并保护缓存；新增脱敏内部诊断及离线回归。HWF 同标识覆盖安装、Production CloudKit 签名核对和修复后真实学校刷新已通过所有者确认；定向自动化结果待记录。App、Widget 和分享扩展统一为 3.2.9 / build 1，未 Archive 或商店发布；所有者手动 Archive。见 [#93](https://github.com/IsaacHuo/MyLeafy/issues/93) 和 [排查记录](../logs/2026-12-04-ios-unpublished-timetable-term.md)。
+
 - **iOS 导出 UI 与课次提醒（2026-11-22，独立分支待验收）**：导出页新增明确的授权按钮、带标签的日历选择及并排多选内容；时间视图移除年度小标题和当天日期。课前提醒新增本次/全课范围，使用可选 week 保留旧默认，覆盖值优先、0 可单独关闭；保存、排期、Widget、iCloud 与刷新关联一致。跟踪 [#89](https://github.com/IsaacHuo/MyLeafy/issues/89)，版本仍为 3.2.8 / build 1；未涉及 VPN、Android 或后台。任务 SwiftFormat/diff 和本地化检查通过；Xcode 27.1、arm64/iOS 17 无签名 build-for-testing 通过，含 App、Widget、分享扩展及测试目标。新增 12 项回归仅编译，未启动 Simulator、未执行 XCTest；旧库升级、权限、视觉及真实通知待所有者验收，先保留任务分支、不自动合并或发布。
 
 - **iOS 3.2.8 图片与课表纠错（2026-11-22，待真机验收）**：社区图片预览新增原文件保存及长按入口；完整排课身份区分教室和班级，重叠周并列显示，旧备注/提醒在本机、课表事务和 iCloud 接收时安全迁移。课程详情改为四格自适应等高的 2×2、逐节完整时间及提醒先于备注；时间视图将设置卡片放在学期块之后。横滑使用当前布局宽度，配置/数据更新等待空闲；回到使用 0.14 秒可中断短滑动。跟踪 [#88](https://github.com/IsaacHuo/MyLeafy/issues/88)，累计在 [草稿 PR #87](https://github.com/IsaacHuo/MyLeafy/pull/87)，保留既有日历修复，不涉及 VPN、Android 或后台。任务 SwiftFormat/diff、plist 和本地化检查通过；Xcode 27.1、arm64/iOS 17 无签名 `build-for-testing` 通过（App、Widget、分享扩展和测试目标），最终增量日志无警告/错误。新增 17 项定向回归仅编译，未启动 Simulator、未执行 XCTest；源码版本为 3.2.8 / build 1，App、Widget 和分享扩展一致；用户已授权将本轮纠错独立集成 main，实际集成以 PR/Git 证据为准。真机视觉、相册权限、迁移/iCloud 与实际滑动表现仍待所有者验收，未 Archive 或正式发布。

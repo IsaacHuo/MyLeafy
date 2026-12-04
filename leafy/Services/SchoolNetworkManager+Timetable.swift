@@ -342,6 +342,7 @@ extension SchoolNetworkManager {
         let scope = CampusOperationScope()
         if ReviewDemoMode.isEnabled { throw SchoolNetworkError.featureUnavailable("演示模式使用本地课表样例，不连接学校教务系统。") }
         if currentPortal == .graduate { return try await fetchGraduateTimetable() }
+        TimetableParsingDiagnostics.stage("fetch-default", semester: "")
         let initial = try await fetchDefaultTimetable()
         try scope.check()
         let options = try timetableTermOptions(in: initial.html, selector: "select[name=xnxq01id] option")
@@ -350,11 +351,13 @@ extension SchoolNetworkManager {
             if term == resolvedTimetableSemesterID(from: initial.html) { document = initial }
             else { document = try await fetchDefaultTimetable(preferredSemesterID: term) }
             try scope.check()
+            TimetableParsingDiagnostics.stage("parse-candidate", semester: document.sourceSemesterID)
             let records = try await TimetableRefreshUseCase.parseRecords(html: document.html)
             try scope.check()
             if !records.isEmpty { return document }
         }
         // Some valid school responses omit term controls entirely.
+        TimetableParsingDiagnostics.stage("parse-default", semester: initial.sourceSemesterID)
         _ = try await TimetableRefreshUseCase.parseRecords(html: initial.html)
         try scope.check()
         return initial
