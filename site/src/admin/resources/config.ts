@@ -487,6 +487,7 @@ export const resourceConfigs: Record<string, ResourceConfig> = {
       ["nickname", "昵称"],
       ["display_name", "姓名"],
       ["edu_id", "学号"],
+      ["wechat_linked", "微信绑定", "boolean"],
       ["community_access_status", "社区状态"],
       ["muted_until", "禁言截止", "date"],
       ["created_at", "创建", "date"],

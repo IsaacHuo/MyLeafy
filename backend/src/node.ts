@@ -17,7 +17,7 @@ if(environment!=='staging'&&environment!=='production')throw new Error('ENVIRONM
 const required=(name:string)=>{const value=process.env[name];if(!value)throw new Error(`Missing ${name}`);return value;};
 const root=resolve(required('DATA_DIRECTORY')),db=new SqliteDatabase(join(root,'database.sqlite'));
 const secrets:Secrets={};
-for(const name of ['AUTH_SECRET','MEDIA_SIGNING_SECRET','EMAIL_API_KEY','EMAIL_FROM','TEST_EMAIL_RECIPIENT','RELEASE_PUBLISH_TOKEN','GITHUB_RELEASE_TOKEN','ANDROID_SIGNING_CERTIFICATE_SHA256','MONITOR_TOKEN'] as const)secrets[name]=process.env[name];
+for(const name of ['AUTH_SECRET','MEDIA_SIGNING_SECRET','EMAIL_API_KEY','EMAIL_FROM','TEST_EMAIL_RECIPIENT','RELEASE_PUBLISH_TOKEN','GITHUB_RELEASE_TOKEN','ANDROID_SIGNING_CERTIFICATE_SHA256','MONITOR_TOKEN','WECHAT_MINIPROGRAM_APP_ID','WECHAT_MINIPROGRAM_APP_SECRET'] as const)secrets[name]=process.env[name];
 for(const name of ['AUTH_SECRET','MEDIA_SIGNING_SECRET'] as const)if((secrets[name]?.length??0)<32)throw new Error(`${name} must retain the existing secret (at least 32 characters)`);
 const env:BackendEnv={...secrets,DB:db,FILES:new LocalObjectStore(join(root,'files')),RELEASES:new LocalObjectStore(join(root,'releases')),SIGNALS:new ChangeSignals({DB:db}),ENVIRONMENT:environment,API_ORIGIN:required('API_ORIGIN'),SITE_ORIGIN:required('SITE_ORIGIN'),DEPLOY_COMMIT:required('DEPLOY_COMMIT')};
 const maintenanceFile=join(root,'maintenance');

@@ -6,6 +6,8 @@ Last verified: 2026-10-23 (Android three-tab/parity batch verified on API 36 emu
 
 ## Current Focus
 
+- **微信小程序测试登录（2026-12-05，任务分支）**：沿用 ECS 的 Better Auth、SQLite 和共用运营后台。小程序登录仅在 staging 配置后开启，账号进入既有「用户」列表，显示微信绑定状态。域名校验、真实微信会话及真机验收分别记录在小程序仓库的 `PROJECT_STATUS.md`。
+
 - **iOS 3.2.9 课表刷新修复（2026-12-04）**：学校新增未排课学期后返回仅表头与空实验实习行，原七行节次校验阻断最新有课学期发现。现只将严格确认的该结构识别为可信空结果，其他结构异常继续失败并保护缓存；新增脱敏内部诊断及离线回归。HWF 同标识覆盖安装、Production CloudKit 签名核对和修复后真实学校刷新已通过所有者确认；签名与 Simulator 测试目标构建通过，XCTest 两次停留在运行准备阶段并中止，按所有者要求不再重复验证。App、Widget 和分享扩展统一为 3.2.9 / build 1，未 Archive 或商店发布；所有者手动 Archive。见 [#93](https://github.com/IsaacHuo/MyLeafy/issues/93) 和 [排查记录](../logs/2026-12-04-ios-unpublished-timetable-term.md)。
 
 - **iOS 导出 UI 与课次提醒（2026-11-22，独立分支待验收）**：导出页新增明确的授权按钮、带标签的日历选择及并排多选内容；时间视图移除年度小标题和当天日期。课前提醒新增本次/全课范围，使用可选 week 保留旧默认，覆盖值优先、0 可单独关闭；保存、排期、Widget、iCloud 与刷新关联一致。跟踪 [#89](https://github.com/IsaacHuo/MyLeafy/issues/89)，版本仍为 3.2.8 / build 1；未涉及 VPN、Android 或后台。任务 SwiftFormat/diff 和本地化检查通过；Xcode 27.1、arm64/iOS 17 无签名 build-for-testing 通过，含 App、Widget、分享扩展及测试目标。新增 12 项回归仅编译，未启动 Simulator、未执行 XCTest；旧库升级、权限、视觉及真实通知待所有者验收，先保留任务分支、不自动合并或发布。

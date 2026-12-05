@@ -5,7 +5,7 @@ import { betterAuth } from 'better-auth';
 import { authSchema } from './auth-schema';
 import { ApiError } from './http';
 
-export type Secrets = { AUTH_SECRET?:string; EMAIL_API_KEY?:string; EMAIL_FROM?:string; TEST_EMAIL_RECIPIENT?:string; MEDIA_SIGNING_SECRET?:string; RELEASE_PUBLISH_TOKEN?:string; GITHUB_RELEASE_TOKEN?:string; ANDROID_SIGNING_CERTIFICATE_SHA256?:string; MONITOR_TOKEN?:string };
+export type Secrets = { AUTH_SECRET?:string; EMAIL_API_KEY?:string; EMAIL_FROM?:string; TEST_EMAIL_RECIPIENT?:string; MEDIA_SIGNING_SECRET?:string; RELEASE_PUBLISH_TOKEN?:string; GITHUB_RELEASE_TOKEN?:string; ANDROID_SIGNING_CERTIFICATE_SHA256?:string; MONITOR_TOKEN?:string; WECHAT_MINIPROGRAM_APP_ID?:string; WECHAT_MINIPROGRAM_APP_SECRET?:string };
 export type BackendEnv=Secrets & {
   DB: SqliteDatabase; FILES: ObjectStore; RELEASES: ObjectStore; SIGNALS: ChangeSignals;
   ENVIRONMENT:'staging'|'production'; API_ORIGIN:string; SITE_ORIGIN:string; DEPLOY_COMMIT?:string;
@@ -31,6 +31,9 @@ export type Actor={authId:string;profileId:string;campusId:string|null;identityC
 export async function actor(env:BackendEnv,request:Request):Promise<Actor>{
   const session=await auth(env).api.getSession({headers:request.headers,query:{disableRefresh:true}});
   if(!session)throw new ApiError(401,'unauthenticated','Please sign in');
+  return actorForSession(env,session);
+}
+export async function actorForSession(env:BackendEnv,session:{user:{id:string};session:{id:string;expiresAt:Date}}):Promise<Actor>{
   const link=await env.DB.prepare(`SELECT p.id AS profile_id,p.campus_id AS identity_campus,
     CASE WHEN p.campus_id='bjfu' THEN 'bjfu' ELSE p.community_campus_id END AS campus_id,
     p.community_access_status,c.status,c.is_community_enabled,u.banned_until

@@ -24,6 +24,7 @@ import {registerAndroidCandidate,claimAndroidPublication,failAndroidPublication}
 import { currentMembership, requestMembership, runtimeConfiguration, searchCampuses, selectCampus } from './campus';
 import { connectSignals } from './signals';
 import { defer } from './runtime/background';
+import { deleteMiniAccount, miniAuth, miniSession } from './miniprogram-auth';
 
 export const app=new Hono<{Bindings:BackendEnv;Variables:{requestId:string}}>();
 app.use('*',async(c,next)=>{
@@ -64,6 +65,17 @@ app.use('/v1/*',async(c,next)=>{
 app.on(['GET','POST'],'/v1/auth/*',async c=>{
   await requireWritable(c.env.DB);
   return auth(c.env).handler(c.req.raw);
+});
+app.post('/v1/miniprogram/auth/sign-in',c=>miniAuth(c.env).handler(c.req.raw));
+app.post('/v1/miniprogram/auth/sign-out',c=>miniAuth(c.env).handler(c.req.raw));
+app.get('/v1/miniprogram/auth/session',async c=>{
+  const session=await miniSession(c.env,c.req.raw);
+  return c.json({state:'ready',userId:session.user.id});
+});
+app.delete('/v1/miniprogram/auth/account',async c=>{
+  const result=await deleteMiniAccount(c.env,c.req.raw);
+  defer(cleanMedia(c.env).catch(()=>console.error(JSON.stringify({event:'account_file_deletion_pending',request_id:c.get('requestId')}))));
+  return c.json(result);
 });
 app.post('/v1/profile/bootstrap',async c=>c.json(await bootstrap(c.env,c.req.raw)));
 app.delete('/v1/account',async c=>{

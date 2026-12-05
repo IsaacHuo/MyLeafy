@@ -1,5 +1,5 @@
 import type { SQLStatement } from './runtime/types';
-import { auth, actor, type BackendEnv } from './auth';
+import { auth, actor, type Actor, type BackendEnv } from './auth';
 import { actorGuard, atomic, decode, guard, rows, sessionGuard, statement, type Bind } from './db';
 import { ApiError, readJSON, text } from './http';
 import { profileImageOperations } from './media';
@@ -77,7 +77,11 @@ export async function updateProfile(env:BackendEnv,request:Request){
 }
 
 export async function deleteAccount(env:BackendEnv,request:Request){
-  const who=await actor(env,request),now=new Date().toISOString().replace('Z','000Z');
+  return deleteAccountForActor(env,await actor(env,request));
+}
+
+export async function deleteAccountForActor(env:BackendEnv,who:Actor){
+  const now=new Date().toISOString().replace('Z','000Z');
   const ratingTables=[['teachers','teacher_ratings','teacher_id'],['course_catalog','course_ratings','course_id'],['dish_catalog','dish_ratings','dish_id']];
   await atomic(env.DB,[actorGuard(env.DB,who),
     guard(env.DB,"EXISTS(SELECT 1 FROM profiles WHERE id=? AND lower(trim(edu_id))<>'review-demo')",[who.profileId]),

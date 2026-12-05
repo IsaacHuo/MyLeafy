@@ -5,6 +5,7 @@ import { adminGuard, type AdminContext, type AdminRole } from './admin-auth';
 import { decode, rows, type Bind, type Row } from './db';
 import { ApiError, integer, text } from './http';
 import { dateBoundary } from './admin-dates';
+import { WECHAT_PROVIDER } from './miniprogram-auth';
 
 type Resource={table:string;search:string[];role?:AdminRole;campusColumn?:string;order?:string};
 export const adminLists:Record<string,Resource>={
@@ -90,7 +91,15 @@ export async function adminHydrate(env:BackendEnv,context:AdminContext,table:str
     const ids=records.map(r=>r.id as string);
     const posts=await rows(env.DB,`SELECT author_id,count(*) AS n FROM posts WHERE author_id IN(${ids.map(()=>'?').join(',')}) GROUP BY author_id`,ids);
     const comments=await rows(env.DB,`SELECT author_id,count(*) AS n FROM comments WHERE author_id IN(${ids.map(()=>'?').join(',')}) GROUP BY author_id`,ids);
-    for(const row of output){row.post_count=posts.find(p=>p.author_id===row.id)?.n??0;row.comment_count=comments.find(c=>c.author_id===row.id)?.n??0;row.is_muted=typeof row.muted_until==='string'&&Date.parse(row.muted_until)>Date.now();}
+    const wechat = new Set((await rows(env.DB, `SELECT DISTINCT l.profile_id FROM profile_auth_links l
+      JOIN identity_account a ON a.userId=l.auth_user_id AND a.providerId=?
+      WHERE l.profile_id IN(${ids.map(()=>'?').join(',')})`, [WECHAT_PROVIDER, ...ids])).map(row => row.profile_id));
+    for (const row of output) {
+      row.post_count = posts.find(post => post.author_id === row.id)?.n ?? 0;
+      row.comment_count = comments.find(comment => comment.author_id === row.id)?.n ?? 0;
+      row.is_muted = typeof row.muted_until === 'string' && Date.parse(row.muted_until) > Date.now();
+      row.wechat_linked = wechat.has(row.id);
+    }
   }
   if(table==='posts'){
     const ids=records.map(r=>r.id as string);
