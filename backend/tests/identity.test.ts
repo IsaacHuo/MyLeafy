@@ -72,7 +72,6 @@ it('notification email becomes visible only after successful OTP verification',a
 
 it('general account bootstrap preserves the same profile across UUID casing and clears optional profile fields',async()=>{
   const {db,env}=setup(),session=await anonymousSession(env);
-  db.sqlite.exec("INSERT INTO campuses(id,display_name,short_name,normalized_name,connector_kind) VALUES('general','通用','通用','通用','custom');");
   db.sqlite.prepare('UPDATE identity_user SET isAnonymous=0,emailVerified=1 WHERE id=?').run(session.userId);
   const request=(edu:string)=>new Request(`${env.API_ORIGIN}/v1/profile/bootstrap`,{method:'POST',headers:session.headers,body:JSON.stringify({campus_id:'general',edu_id:edu})});
   const initial=await bootstrap(env,request(session.userId.toUpperCase()));

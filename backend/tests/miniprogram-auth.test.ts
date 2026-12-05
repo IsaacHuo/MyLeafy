@@ -19,9 +19,7 @@ afterEach(() => {
 
 function setup() {
   const db = new TestDatabase();
-  db.sqlite.exec(`UPDATE backend_control SET mode='active';
-    INSERT INTO campuses(id,display_name,short_name,normalized_name,connector_kind)
-    VALUES('general','通用','通用','通用','custom');`);
+  db.sqlite.exec("UPDATE backend_control SET mode='active'");
   const signals = new ChangeSignals({ DB: db });
   fixtures.push({ db, signals });
   const unusedFiles: ObjectStore = {
@@ -66,6 +64,7 @@ it('registers once, uses the shared admin profile, isolates the signed session a
   expect(unregistered.status).toBe(200);
   expect(await unregistered.json()).toEqual({ state: 'unregistered' });
   expect(db.sqlite.prepare('SELECT count(*) n FROM identity_user').get()?.n).toBe(0);
+  expect(db.sqlite.prepare("SELECT 1 FROM campuses WHERE id='general'").get()).toBeUndefined();
 
   const registered = await call('sign-in', 'POST', { action: 'register', code: 'openid-second' });
   expect(registered.status).toBe(200);
@@ -75,6 +74,8 @@ it('registers once, uses the shared admin profile, isolates the signed session a
   expect(identity).toEqual({ state: 'ready', userId: expect.any(String) });
   const rows = db.sqlite.prepare('SELECT * FROM profiles').all();
   expect(rows).toHaveLength(1);
+  expect(db.sqlite.prepare("SELECT status,is_community_enabled,is_system FROM campuses WHERE id='general'").get())
+    .toMatchObject({ status: 'disabled', is_community_enabled: 0, is_system: 1 });
   const [profile] = await adminHydrate(env, { role: 'super_admin' } as AdminContext, 'profiles', rows);
   expect(profile).toMatchObject({ campus_id: 'general', community_access_status: 'general', wechat_linked: true });
 

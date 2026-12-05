@@ -6,7 +6,7 @@ import { actorForSession, auth, type BackendEnv } from './auth';
 import { authSchema } from './auth-schema';
 import { atomic, guard, sessionGuard, statement } from './db';
 import { ApiError, readJSON } from './http';
-import { deleteAccountForActor } from './identity';
+import { deleteAccountForActor, ensureGeneralCampus } from './identity';
 
 const basePath = '/v1/miniprogram/auth';
 export const WECHAT_PROVIDER = 'wechat-miniprogram';
@@ -87,7 +87,7 @@ async function identify(env: BackendEnv, request: Request) {
     : [statement(env.DB, `INSERT INTO identity_user (id,name,email,emailVerified,createdAt,updatedAt,isAnonymous)
        VALUES(?,?,?,0,?,?,0)`, [userId, '微信用户', userId + '@wx.myleafy.invalid', now, now])];
   try {
-    await atomic(env.DB, [...createOrVerify, statement(env.DB, `INSERT INTO identity_account
+    await atomic(env.DB, [...createOrVerify, ensureGeneralCampus(env.DB), statement(env.DB, `INSERT INTO identity_account
       (id,issuer,accountId,providerId,userId,createdAt,updatedAt) VALUES(?,?,?,?,?,?,?)`,
     [crypto.randomUUID(), issuer, openId, WECHAT_PROVIDER, userId, now, now]),
     statement(env.DB, `INSERT INTO profiles (id,campus_id,edu_id,nickname,display_name)
@@ -101,7 +101,10 @@ async function identify(env: BackendEnv, request: Request) {
     if (!(error instanceof ApiError) || error.code !== 'state_conflict') throw error;
     const concurrent = await owner(env, issuer, openId);
     if (concurrent && (!existing || concurrent.userId === existing.user.id)) return concurrent.userId;
-    throw new ApiError(409, 'wechat_already_linked', '该微信或 MyLeafy 账号已绑定。');
+    const alreadyLinked = existing && await env.DB.prepare('SELECT 1 FROM identity_account WHERE userId=? AND issuer=?')
+      .bind(userId, issuer).first();
+    if (concurrent || alreadyLinked) throw new ApiError(409, 'wechat_already_linked', '该微信或 MyLeafy 账号已绑定。');
+    throw error;
   }
   return userId;
 }

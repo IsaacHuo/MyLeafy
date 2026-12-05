@@ -4,6 +4,13 @@ import { actorGuard, atomic, decode, guard, rows, sessionGuard, statement, type 
 import { ApiError, readJSON, text } from './http';
 import { profileImageOperations } from './media';
 
+export function ensureGeneralCampus(db: BackendEnv['DB']) {
+  return db.prepare(`INSERT INTO campuses
+    (id,display_name,short_name,connector_kind,status,normalized_name,is_community_enabled,is_system)
+    VALUES('general','通用模式','通用','custom','disabled','通用模式',0,1)
+    ON CONFLICT(id) DO NOTHING`);
+}
+
 export async function bootstrap(env:BackendEnv,request:Request){
   const session=await auth(env).api.getSession({headers:request.headers,query:{disableRefresh:true}});
   if(!session)throw new ApiError(401,'unauthenticated','请重新登录。');
@@ -24,6 +31,7 @@ export async function bootstrap(env:BackendEnv,request:Request){
   const now=new Date().toISOString().replace('Z','000Z');
   const results=await atomic(env.DB,[
     sessionGuard(env.DB,session.user.id,session.session.id),
+    ...(campus==='general'?[ensureGeneralCampus(env.DB)]:[]),
     ...(established?[guard(env.DB,'EXISTS(SELECT 1 FROM profile_auth_links l JOIN profiles p ON p.id=l.profile_id WHERE l.auth_user_id=? AND p.id=? AND p.campus_id=?)',[session.user.id,established.id,campus])]:[]),
     statement(env.DB,`INSERT INTO profiles(id,campus_id,edu_id,nickname,display_name,community_campus_id,community_access_status,community_school_name,is_profile_complete)
       VALUES(?,?,?,'',?,?,?,?,0) ON CONFLICT(campus_id,edu_id) DO NOTHING`,
