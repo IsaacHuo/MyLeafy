@@ -112,7 +112,7 @@ function eligible(env: BackendEnv, userId: string) {
 }
 
 function createAuth(env: BackendEnv) {
-  const { authSecret } = config(env);
+  const { authSecret, issuer } = config(env);
   const schema = authSchema(async () => {});
   const signIn = createAuthEndpoint('/sign-in', { method: 'POST', disableBody: true }, async ctx => {
     if (!ctx.request) throw new APIError('BAD_REQUEST', { code: 'invalid_request' });
@@ -138,7 +138,7 @@ function createAuth(env: BackendEnv) {
     ...schema,
     basePath,
     baseURL: env.API_ORIGIN,
-    secret: createHmac('sha256', authSecret).update(WECHAT_PROVIDER).digest('hex'),
+    secret: createHmac('sha256', authSecret).update(issuer).digest('hex'),
     database: env.DB.authNative,
     session: { ...schema.session, expiresIn: 7 * 86400 },
     emailAndPassword: { enabled: false },
