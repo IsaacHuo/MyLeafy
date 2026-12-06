@@ -38,7 +38,9 @@ function challengeResponses() {
 
 it('binds school cookies to a one-time mini session challenge and returns only the requested term', async () => {
   const request = upstream(...challengeResponses(), new Response(encoding.key),
-    new Response(null, { status: 302, headers: { 'Location': '/jsxsd/framework/xsMain.jsp', 'Set-Cookie': 'JSESSIONID=next; HttpOnly' } }),
+    new Response(null, { status: 302, headers: { 'Location': '/jsxsd/xk/LoginToXk', 'Set-Cookie': 'JSESSIONID=next; HttpOnly' } }),
+    new Response(null, { status: 302, headers: { 'Location': '/jsxsd/framework/xsMain.jsp', 'Set-Cookie': 'JSESSIONID=ready; HttpOnly' } }),
+    new Response('学生个人中心'),
     new Response(fixture('timetable_semester_form.html') + fixture('timetable_kbcontent_div.html')));
   const campus = new BjfuCampus('campus-http', request);
   const challenge = await campus.challenge('mini-one');
@@ -55,10 +57,13 @@ it('binds school cookies to a one-time mini session challenge and returns only t
   expect(loginReq?.redirect).toBe('manual');
   expect((loginReq?.body as URLSearchParams).get('encoded')).toBe(encodeBjfuLogin(encoding.key, sampleInput.account, sampleInput.password));
   expect((loginReq?.body as URLSearchParams).get('RANDOMCODE')).toBe(sampleInput.captcha);
-  expect(request.mock.calls[4][0]).toBe('http://newjwxt.bjfu.edu.cn/jsxsd/xskb/xskb_list.do?xnxq01id=' + knownTerm);
+  expect(request.mock.calls[4][0]).toBe('http://newjwxt.bjfu.edu.cn/jsxsd/xk/LoginToXk');
+  expect(request.mock.calls[4][1]).toMatchObject({ method: 'GET', body: undefined });
   expect(new Headers(request.mock.calls[4][1]?.headers).get('cookie')).toBe('JSESSIONID=next; SERVERID=school');
+  expect(request.mock.calls[6][0]).toBe('http://newjwxt.bjfu.edu.cn/jsxsd/xskb/xskb_list.do?xnxq01id=' + knownTerm);
+  expect(new Headers(request.mock.calls[6][1]?.headers).get('cookie')).toBe('JSESSIONID=ready; SERVERID=school');
   await expect(campus.timetable('mini-one', input)).rejects.toMatchObject({ code: 'school_challenge_expired' });
-  expect(request).toHaveBeenCalledTimes(5);
+  expect(request).toHaveBeenCalledTimes(7);
 });
 
 it('keeps a wrong-term response and unauthenticated pages out of the successful sync path', async () => {

@@ -61,7 +61,7 @@ export class BjfuCampus {
     this.origin = (transport === 'campus-http' ? 'http' : 'https') + '://newjwxt.bjfu.edu.cn';
   }
 
-  private async fetchPage(path: string, cookies: Cookies, body?: URLSearchParams, permitLoginRedirect = false) {
+  private async fetchPage(path: string, cookies: Cookies, body?: URLSearchParams, remainingRedirects = 0): Promise<Response> {
     const headers = new Headers();
     if (cookies.size) headers.set('cookie', [...cookies].map(([name, value]) => name + '=' + value).join('; '));
     if (body) {
@@ -78,7 +78,7 @@ export class BjfuCampus {
       throw new ApiError(503, 'school_unreachable', '当前服务无法连接北林本科教务。', true);
     }
     const location = response.headers.get('location');
-    const redirect = permitLoginRedirect && [302, 303].includes(response.status) && location
+    const redirect = remainingRedirects > 0 && [302, 303].includes(response.status) && location
       ? URL.parse(location, this.origin) : null;
     if (response.status === 429) throw new ApiError(429, 'school_busy', '学校教务请求过于频繁，请稍后再试。', true);
     if (!response.ok && !(redirect?.origin === this.origin && redirect.pathname.startsWith('/jsxsd/'))) {
@@ -89,6 +89,10 @@ export class BjfuCampus {
       if (!name) continue;
       if (value && !/;\s*max-age=0(?:;|$)/i.test(raw)) cookies.set(name, value);
       else cookies.delete(name);
+    }
+    if (redirect) {
+      await response.body?.cancel().catch(() => undefined);
+      return this.fetchPage(redirect.pathname + redirect.search, cookies, undefined, remainingRedirects - 1);
     }
     return response;
   }
@@ -151,9 +155,8 @@ export class BjfuCampus {
     const data = new URLSearchParams({
       useDogCode: '', encoded: encodeBjfuLogin(key, account.trim(), password), RANDOMCODE: captcha.trim(),
     });
-    const login = await this.fetchPage(loginPath, pending.cookies, data, true);
-    if (login.ok) rejectIfLoginPage(await this.readSchoolText(login, 512 * 1024));
-    else await login.body?.cancel().catch(() => undefined);
+    const login = await this.fetchPage(loginPath, pending.cookies, data, 4);
+    rejectIfLoginPage(await this.readSchoolText(login, 512 * 1024));
     const response = await this.fetchPage(timetablePath + '?xnxq01id=' + encodeURIComponent(semesterId), pending.cookies);
     const html = await this.readSchoolText(response, 2 * 1024 * 1024);
     rejectIfLoginPage(html);
