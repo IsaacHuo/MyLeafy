@@ -7,6 +7,7 @@ Last verified: 2026-10-23 (Android three-tab/parity batch verified on API 36 emu
 ## Current Focus
 
 - **微信小程序测试登录（2026-12-05，任务分支）**：沿用 ECS 的 Better Auth、SQLite 和共用运营后台。小程序登录仅在 staging 配置后开启，账号进入既有「用户」列表，显示微信绑定状态。域名校验、真实微信会话及真机验收分别记录在小程序仓库的 `PROJECT_STATUS.md`。
+- **微信小程序本科教务适配（2026-12-06，任务分支）**：后端增加 staging 专用验证码和课表读取接口。校园网 Windows 实际拿到学校验证码，北京 ECS 直连仍超时。学校真实登录、个人课表同步和体验版真机验收待通路确认。
 
 - **iOS 3.2.9 课表刷新修复（2026-12-04）**：学校新增未排课学期后返回仅表头与空实验实习行，原七行节次校验阻断最新有课学期发现。现只将严格确认的该结构识别为可信空结果，其他结构异常继续失败并保护缓存；新增脱敏内部诊断及离线回归。HWF 同标识覆盖安装、Production CloudKit 签名核对和修复后真实学校刷新已通过所有者确认；签名与 Simulator 测试目标构建通过，XCTest 两次停留在运行准备阶段并中止，按所有者要求不再重复验证。App、Widget 和分享扩展统一为 3.2.9 / build 1，未 Archive 或商店发布；所有者手动 Archive。见 [#93](https://github.com/IsaacHuo/MyLeafy/issues/93) 和 [排查记录](../logs/2026-12-04-ios-unpublished-timetable-term.md)。
 

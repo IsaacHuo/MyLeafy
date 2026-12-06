@@ -24,7 +24,7 @@ const buildings = new Map([
 ]);
 
 class TimetableParseError extends Error {
-  constructor(readonly code: 'timetable_table_not_found' | 'table_rows_unparseable') {
+  constructor(readonly code: 'timetable_table_not_found' | 'table_rows_unparseable' | 'semester_mismatch') {
     super('无法确认本科教务课表的数据结构。');
   }
 }
@@ -172,9 +172,21 @@ function combineCourses(records: Course[]): Course[] {
   return [...merged.values()].map(course => ({ ...course, weeks: course.weeks.sort((a, b) => a - b) }));
 }
 
-export function parseBjfuTimetable(html: string): TimetableResult {
+export function parseBjfuTimetable(html: string, expectedSemester?: string): TimetableResult {
   if (html.length > 2_000_000) return malformed();
   const elements = [...descendants(parse(html, { scriptingEnabled: false }))];
+  if (expectedSemester) {
+    const termSelectors = elements.filter(el => el.tagName === 'select' && attr(el, 'name') === 'xnxq01id');
+    const selected = termSelectors.flatMap(el => [...descendants(el)].filter(option =>
+      option.tagName === 'option' && option.attrs.some(attribute => attribute.name === 'selected'),
+    ));
+    const hidden = selected.length ? [] : elements.filter(el => el.tagName === 'input'
+      && attr(el, 'name') === 'xnxq01id' && attr(el, 'type').toLowerCase() === 'hidden');
+    const indicated = selected.length ? selected : hidden;
+    if (indicated.length !== 1 || attr(indicated[0], 'value').trim() !== expectedSemester) {
+      throw new TimetableParseError('semester_mismatch');
+    }
+  }
   const table = elements.find(el => el.tagName === 'table' && attr(el, 'id') === 'kbtable');
   let courses: Course[];
   if (table) {

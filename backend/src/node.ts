@@ -19,7 +19,7 @@ const root=resolve(required('DATA_DIRECTORY')),db=new SqliteDatabase(join(root,'
 const secrets:Secrets={};
 for(const name of ['AUTH_SECRET','MEDIA_SIGNING_SECRET','EMAIL_API_KEY','EMAIL_FROM','TEST_EMAIL_RECIPIENT','RELEASE_PUBLISH_TOKEN','GITHUB_RELEASE_TOKEN','ANDROID_SIGNING_CERTIFICATE_SHA256','MONITOR_TOKEN','WECHAT_MINIPROGRAM_APP_ID','WECHAT_MINIPROGRAM_APP_SECRET'] as const)secrets[name]=process.env[name];
 for(const name of ['AUTH_SECRET','MEDIA_SIGNING_SECRET'] as const)if((secrets[name]?.length??0)<32)throw new Error(`${name} must retain the existing secret (at least 32 characters)`);
-const env:BackendEnv={...secrets,DB:db,FILES:new LocalObjectStore(join(root,'files')),RELEASES:new LocalObjectStore(join(root,'releases')),SIGNALS:new ChangeSignals({DB:db}),ENVIRONMENT:environment,API_ORIGIN:required('API_ORIGIN'),SITE_ORIGIN:required('SITE_ORIGIN'),DEPLOY_COMMIT:required('DEPLOY_COMMIT')};
+const env:BackendEnv={...secrets,DB:db,FILES:new LocalObjectStore(join(root,'files')),RELEASES:new LocalObjectStore(join(root,'releases')),SIGNALS:new ChangeSignals({DB:db}),ENVIRONMENT:environment,BJFU_TEACHING_TRANSPORT:process.env.BJFU_TEACHING_TRANSPORT,API_ORIGIN:required('API_ORIGIN'),SITE_ORIGIN:required('SITE_ORIGIN'),DEPLOY_COMMIT:required('DEPLOY_COMMIT')};
 const maintenanceFile=join(root,'maintenance');
 const wss=new WebSocketServer({noServer:true,maxPayload:1024});
 const server=serve({hostname:'127.0.0.1',port:Number(process.env.PORT??(environment==='production'?3100:3101)),fetch:createHandler(env,maintenanceFile),websocket:{server:wss}},()=>console.log(JSON.stringify({event:'listening',environment,commit:env.DEPLOY_COMMIT})));

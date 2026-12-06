@@ -25,6 +25,22 @@ import { currentMembership, requestMembership, runtimeConfiguration, searchCampu
 import { connectSignals } from './signals';
 import { defer } from './runtime/background';
 import { deleteMiniAccount, miniAuth, miniSession } from './miniprogram-auth';
+import { BjfuCampus } from './school/bjfu-campus';
+
+const bjfuConnections = new WeakMap<BackendEnv['DB'], BjfuCampus>();
+function bjfuCampus(env: BackendEnv) {
+  const transport = env.BJFU_TEACHING_TRANSPORT;
+  if (env.ENVIRONMENT !== 'staging' || !env.API_ORIGIN.startsWith('https://')
+    || (transport !== 'https' && transport !== 'campus-http')) {
+    throw new ApiError(503, 'school_unavailable', '测试服务尚未开通北林教务连接。');
+  }
+  let campus = bjfuConnections.get(env.DB);
+  if (!campus) {
+    campus = new BjfuCampus(transport);
+    bjfuConnections.set(env.DB, campus);
+  }
+  return campus;
+}
 
 export const app=new Hono<{Bindings:BackendEnv;Variables:{requestId:string}}>();
 app.use('*',async(c,next)=>{
@@ -76,6 +92,15 @@ app.delete('/v1/miniprogram/auth/account',async c=>{
   const result=await deleteMiniAccount(c.env,c.req.raw);
   defer(cleanMedia(c.env).catch(()=>console.error(JSON.stringify({event:'account_file_deletion_pending',request_id:c.get('requestId')}))));
   return c.json(result);
+});
+app.post('/v1/miniprogram/school/bjfu/challenge', async c => {
+  const session = await miniSession(c.env, c.req.raw);
+  return c.json(await bjfuCampus(c.env).challenge(session.session.id));
+});
+app.post('/v1/miniprogram/school/bjfu/timetable', async c => {
+  const session = await miniSession(c.env, c.req.raw);
+  const campus = bjfuCampus(c.env);
+  return c.json(await campus.timetable(session.session.id, await readJSON(c.req.raw, 4_096)));
 });
 app.post('/v1/profile/bootstrap',async c=>c.json(await bootstrap(c.env,c.req.raw)));
 app.delete('/v1/account',async c=>{

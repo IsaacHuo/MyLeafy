@@ -136,3 +136,30 @@ it('leaves production and unconfigured staging disabled before exchanging a code
   expect((await call('sign-in', 'POST', { action: 'register', code: 'any-two' })).status).toBe(503);
   expect(upstream).not.toHaveBeenCalled();
 });
+
+it('requires the mini session and staging configuration before calling the BJFU portal', async () => {
+  const { call, env, upstream } = setup();
+  const registered = await call('sign-in', 'POST', { action: 'register', code: 'student-first' });
+  const token = registered.headers.get('set-auth-token')!;
+  const challenge = (session?: string) => app.fetch(new Request(env.API_ORIGIN + '/v1/miniprogram/school/bjfu/challenge', {
+    method: 'POST',
+    headers: session ? { Authorization: 'Bearer ' + session } : {},
+  }), env);
+  expect((await challenge()).status).toBe(401);
+  expect((await challenge(token)).status).toBe(503);
+  expect(upstream).toHaveBeenCalledTimes(1);
+
+  env.BJFU_TEACHING_TRANSPORT = 'https';
+  const school = vi.fn()
+    .mockResolvedValueOnce(new Response('abcdef#123', { headers: { 'Set-Cookie': 'JSESSIONID=fixture; HttpOnly' } }))
+    .mockResolvedValueOnce(new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xdb])));
+  vi.stubGlobal('fetch', school);
+  const reply = await challenge(token);
+  expect(reply.status).toBe(200);
+  expect(reply.headers.get('cache-control')).toBe('no-store');
+  expect(await reply.json()).toEqual({ challengeId: expect.any(String), expiresAt: expect.any(Number), mime: 'image/jpeg', image: '/9j/2w==' });
+  expect(school.mock.calls[0][0]).toBe('https://newjwxt.bjfu.edu.cn/Logon.do?method=logon&flag=sess');
+  env.ENVIRONMENT = 'production';
+  expect((await challenge(token)).status).toBe(503);
+  expect(school).toHaveBeenCalledTimes(2);
+});

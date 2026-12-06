@@ -10,7 +10,7 @@ export async function readJSON(request: Request, maxBytes=256*1024): Promise<Rec
     return value as Record<string,unknown>;
   } catch { throw new ApiError(400,'invalid_request','Expected a JSON object'); }
 }
-export async function readBytes(request: Request, maxBytes: number): Promise<Uint8Array> {
+export async function readBytes(request: Pick<Request, 'headers' | 'body'>, maxBytes: number): Promise<Uint8Array> {
   const length=request.headers.get('content-length');
   if (length && Number(length)>maxBytes) throw new ApiError(413,'payload_too_large','Request is too large');
   const reader=request.body?.getReader();
