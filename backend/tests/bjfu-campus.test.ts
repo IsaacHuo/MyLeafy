@@ -92,4 +92,3 @@ it('rejects redirections outside the school and does not retry a failed captcha'
     .rejects.toMatchObject({ code: 'school_captcha_invalid' });
   expect(badCaptcha).toHaveBeenCalledTimes(4);
 });
-
