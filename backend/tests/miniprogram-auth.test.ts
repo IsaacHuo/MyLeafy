@@ -163,3 +163,28 @@ it('requires the mini session and staging configuration before calling the BJFU 
   expect((await challenge(token)).status).toBe(503);
   expect(school).toHaveBeenCalledTimes(2);
 });
+
+it('restricts campus HTTP to the configured test account and its loopback gateway', async () => {
+  const { call, env } = setup();
+  const result = await call('sign-in', 'POST', { action: 'register', code: 'student-first' });
+  const token = result.headers.get('set-auth-token')!;
+  const { userId } = await result.json() as { userId: string };
+  const challenge = () => app.fetch(new Request(env.API_ORIGIN + '/v1/miniprogram/school/bjfu/challenge', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token },
+  }), env);
+  env.BJFU_TEACHING_TRANSPORT = 'campus-http';
+  expect((await challenge()).status).toBe(503);
+  env.BJFU_TEACHING_GATEWAY_PORT = '41863';
+  env.BJFU_TEACHING_TEST_USER_ID = 'other-test-user';
+  expect((await challenge()).status).toBe(403);
+  env.BJFU_TEACHING_TEST_USER_ID = userId;
+  const school = vi.fn()
+    .mockResolvedValueOnce(new Response('abcdef#123', { headers: { 'Set-Cookie': 'JSESSIONID=fixture' } }))
+    .mockResolvedValueOnce(new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xdb])));
+  vi.stubGlobal('fetch', school);
+  expect((await challenge()).status).toBe(200);
+  expect(school.mock.calls.map(args => args[0])).toEqual([
+    'http://127.0.0.1:41863/Logon.do?method=logon&flag=sess',
+    'http://127.0.0.1:41863/verifycode.servlet',
+  ]);
+});

@@ -56,9 +56,11 @@ function rejectIfLoginPage(html: string) {
 export class BjfuCampus {
   private readonly challenges = new Map<string, PendingChallenge>();
   private readonly origin: string;
+  private readonly requestOrigin: string;
 
-  constructor(transport: 'https' | 'campus-http', private readonly request: typeof fetch = fetch) {
+  constructor(transport: 'https' | 'campus-http', private readonly request: typeof fetch = fetch, gatewayPort?: number) {
     this.origin = (transport === 'campus-http' ? 'http' : 'https') + '://newjwxt.bjfu.edu.cn';
+    this.requestOrigin = gatewayPort === undefined ? this.origin : `http://127.0.0.1:${gatewayPort}`;
   }
 
   private async fetchPage(path: string, cookies: Cookies, body?: URLSearchParams, remainingRedirects = 0): Promise<Response> {
@@ -70,7 +72,7 @@ export class BjfuCampus {
     }
     let response: Response;
     try {
-      response = await this.request(this.origin + path, {
+      response = await this.request(this.requestOrigin + path, {
         method: body ? 'POST' : 'GET', body, headers,
         redirect: 'manual', signal: AbortSignal.timeout(upstreamTimeout),
       });

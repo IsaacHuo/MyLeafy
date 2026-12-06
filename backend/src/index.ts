@@ -28,15 +28,26 @@ import { deleteMiniAccount, miniAuth, miniSession } from './miniprogram-auth';
 import { BjfuCampus } from './school/bjfu-campus';
 
 const bjfuConnections = new WeakMap<BackendEnv['DB'], BjfuCampus>();
-function bjfuCampus(env: BackendEnv) {
+function bjfuCampus(env: BackendEnv, userId: string) {
   const transport = env.BJFU_TEACHING_TRANSPORT;
   if (env.ENVIRONMENT !== 'staging' || !env.API_ORIGIN.startsWith('https://')
     || (transport !== 'https' && transport !== 'campus-http')) {
     throw new ApiError(503, 'school_unavailable', '测试服务尚未开通北林教务连接。');
   }
+  let gateway: number | undefined;
+  if (transport === 'campus-http') {
+    const port = env.BJFU_TEACHING_GATEWAY_PORT ?? '';
+    if (!env.BJFU_TEACHING_TEST_USER_ID || !/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) {
+      throw new ApiError(503, 'school_unavailable', '测试服务尚未开通北林教务连接。');
+    }
+    if (userId !== env.BJFU_TEACHING_TEST_USER_ID) {
+      throw new ApiError(403, 'school_test_account_required', '当前微信账号未加入北林教务测试。');
+    }
+    gateway = Number(port);
+  }
   let campus = bjfuConnections.get(env.DB);
   if (!campus) {
-    campus = new BjfuCampus(transport);
+    campus = new BjfuCampus(transport, fetch, gateway);
     bjfuConnections.set(env.DB, campus);
   }
   return campus;
@@ -95,11 +106,11 @@ app.delete('/v1/miniprogram/auth/account',async c=>{
 });
 app.post('/v1/miniprogram/school/bjfu/challenge', async c => {
   const session = await miniSession(c.env, c.req.raw);
-  return c.json(await bjfuCampus(c.env).challenge(session.session.id));
+  return c.json(await bjfuCampus(c.env, session.user.id).challenge(session.session.id));
 });
 app.post('/v1/miniprogram/school/bjfu/timetable', async c => {
   const session = await miniSession(c.env, c.req.raw);
-  const campus = bjfuCampus(c.env);
+  const campus = bjfuCampus(c.env, session.user.id);
   return c.json(await campus.timetable(session.session.id, await readJSON(c.req.raw, 4_096)));
 });
 app.post('/v1/profile/bootstrap',async c=>c.json(await bootstrap(c.env,c.req.raw)));

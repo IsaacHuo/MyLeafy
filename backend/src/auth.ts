@@ -8,7 +8,7 @@ import { ApiError } from './http';
 export type Secrets = { AUTH_SECRET?:string; EMAIL_API_KEY?:string; EMAIL_FROM?:string; TEST_EMAIL_RECIPIENT?:string; MEDIA_SIGNING_SECRET?:string; RELEASE_PUBLISH_TOKEN?:string; GITHUB_RELEASE_TOKEN?:string; ANDROID_SIGNING_CERTIFICATE_SHA256?:string; MONITOR_TOKEN?:string; WECHAT_MINIPROGRAM_APP_ID?:string; WECHAT_MINIPROGRAM_APP_SECRET?:string };
 export type BackendEnv=Secrets & {
   DB: SqliteDatabase; FILES: ObjectStore; RELEASES: ObjectStore; SIGNALS: ChangeSignals;
-  ENVIRONMENT:'staging'|'production'; BJFU_TEACHING_TRANSPORT?:string; API_ORIGIN:string; SITE_ORIGIN:string; DEPLOY_COMMIT?:string;
+  ENVIRONMENT:'staging'|'production'; BJFU_TEACHING_TRANSPORT?:string; BJFU_TEACHING_TEST_USER_ID?:string; BJFU_TEACHING_GATEWAY_PORT?:string; API_ORIGIN:string; SITE_ORIGIN:string; DEPLOY_COMMIT?:string;
 };
 const instances=new WeakMap<SqliteDatabase,ReturnType<typeof createAuth>>();
 export function auth(env:BackendEnv){
