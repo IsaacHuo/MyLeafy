@@ -19,6 +19,16 @@ struct ProfileSettingsRows: View {
                 ProfileMenuRow(icon: "arrow.triangle.2.circlepath", title: "重新同步", value: lastSyncValue)
             }
             .profileCompactMenuRow()
+            if MyLeafyBackendEnvironment.publicationAuthority == "https://api-staging.myleafy.space",
+               let account = ActiveCampusContext.networkManager.authenticatedEduID,
+               !account.isEmpty, ActiveCampusContext.descriptor.supports(.community) {
+                NavigationLink {
+                    SharedAcademicsView(account: account, semester: UserTimetableSettingsStore.load().semesterID)
+                } label: {
+                    ProfileMenuRow(icon: "arrow.trianglehead.clockwise", title: "公共教务")
+                }
+                .profileCompactMenuRow()
+            }
             NavigationLink(value: ProfileRoute.timetableSettings) {
                 ProfileMenuRow(icon: "calendar.badge.clock", title: "课表设置", value: semesterValue)
             }
