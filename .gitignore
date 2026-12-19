@@ -148,7 +148,11 @@ android/secrets.properties
 *.keystore
 *.jks
 
-# Backend local runtime data and dependencies
+# Preserve private local state left by existing checkouts after the server split.
+/backend/.local/
+/backend/.env*
+/backend/node_modules/
+/backend/dist/
 .wrangler/
 
 __pycache__/

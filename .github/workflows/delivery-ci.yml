@@ -12,6 +12,5 @@ jobs:
       - run: python3 -m unittest discover -s scripts/ecs
       - name: Verify client boundaries
         run: |
-          test ! -d backend
-          test ! -d site/functions
+          test -z "$(git ls-files -- backend/ site/functions/)"
           if grep -rE 'import Supabase\b|LeafySupabase\b|SupabaseClient\b|storage/v1/|rest/v1/' --include='*.swift' leafy; then exit 1; fi
