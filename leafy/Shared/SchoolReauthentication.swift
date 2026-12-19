@@ -228,8 +228,7 @@ private struct SchoolReauthenticationModifier: ViewModifier {
         let service = SchoolAuthenticationService(client: networkManager)
         do {
             let context = activeRequest.context
-            if context == .timetable(portal: context.portal),
-               let challenge = try await networkManager.remoteChallenge(for: context.portal) {
+            if let challenge = try await networkManager.remoteChallenge(for: context.portal) {
                 try Task.checkCancellation()
                 request = nil
                 progressController.clear()
@@ -543,8 +542,7 @@ private struct SchoolReauthenticationSheet: View {
         do {
             let loaded: SchoolCaptchaChallenge
             let context = presentation.context
-            if context == .timetable(portal: context.portal),
-               let remote = try await networkManager.remoteChallenge(for: context.portal) {
+            if let remote = try await networkManager.remoteChallenge(for: context.portal) {
                 loaded = remote
             } else {
                 loaded = try await SchoolAuthenticationService(client: networkManager)

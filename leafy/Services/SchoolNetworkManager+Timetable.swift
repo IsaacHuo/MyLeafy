@@ -607,7 +607,6 @@ extension SchoolNetworkManager {
     }
 
     func fetchGrades() async throws -> String {
-        let scope = CampusOperationScope()
         if ReviewDemoMode.isEnabled {
             throw SchoolNetworkError.featureUnavailable("演示模式使用本地成绩样例，不连接学校教务系统。")
         }
@@ -615,6 +614,12 @@ extension SchoolNetworkManager {
         try requireUndergraduatePortal(for: "成绩查询")
 
         guard isLoggedIn else { throw URLError(.userAuthenticationRequired) }
+        if let html = try await remoteAcademicDocument(.grades) { return html }
+        return try await fetchDirectGrades()
+    }
+
+    func fetchDirectGrades() async throws -> String {
+        let scope = CampusOperationScope()
         guard let url = URL(string: "\(baseURL)/jsxsd/kscj/cjcx_list") else {
             throw URLError(.badURL)
         }

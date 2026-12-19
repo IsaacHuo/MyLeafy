@@ -4597,12 +4597,12 @@
         }
       }
     },
-    "查询成绩、排名、考试安排、教学计划、培养方案或空教室，仍需连接校园网。在校外，可用 EasyConnect 连接北林 VPN 后再试。" : {
+    "研究生目前仍需连接校园网或北林 VPN。本科生遇到校外服务中断时，也可使用 EasyConnect 连接北林 VPN 后重试。" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Grades, rankings, exams, teaching plans, program requirements, and available classrooms still require campus access. Off campus, connect to the BJFU VPN using EasyConnect."
+            "value" : "Graduate students still need campus access or the BJFU VPN. If the off-campus service is unavailable, undergraduates can also use EasyConnect to connect to the BJFU VPN."
           }
         }
       }
@@ -7834,12 +7834,12 @@
         }
       }
     },
-    "如果课表已更新，但其他项目同步失败，请连接校园网或北林 VPN 后再同步。无需清除缓存。" : {
+    "部分项目同步失败时，已更新的数据会保留。稍后重试即可，无需清除缓存。" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "If your timetable updated but other items failed to sync, connect to the campus network or BJFU VPN and try again. You do not need to clear the cache."
+            "value" : "If some updates fail, successful updates are kept. Try again later without clearing your cache."
           }
         }
       }
@@ -13047,12 +13047,12 @@
         }
       }
     },
-    "暂无培养方案缓存。连接校园网同步后，将按公选课、专选课和其他类别显示毕业要求。" : {
+    "同步培养方案后，将按公选课、专选课和其他类别显示毕业要求。" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No cached training plans. After connecting to the campus network to sync, graduation requirements will be displayed by elective courses, required courses, and other categories."
+            "value" : "Sync your program to view graduation requirements by category."
           }
         }
       }
@@ -14178,13 +14178,13 @@
         }
       }
     },
-    "本地身份已识别，但刷新成绩需要连接校园网并重新建立教务登录态。" : {
+    "请重新登录教务系统以刷新成绩。" : {
       "extractionState" : "stale",
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Local identity recognized, but refreshing grades requires connecting to the campus network and re-establishing the academic login state."
+            "value" : "Sign in to the academic portal again to continue."
           }
         }
       }
@@ -14794,7 +14794,7 @@
         }
       }
     },
-    "本科生校外登录与课表" : {
+    "本科生校外查询" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
@@ -14804,12 +14804,12 @@
         }
       }
     },
-    "使用手机流量或普通 Wi-Fi 时，本科生可通过 MyLeafy 服务器登录和刷新课表。登录过期时，请按提示完成验证。研究生目前仍需连接校园网或北林 VPN。" : {
+    "使用流量或普通 Wi-Fi 时，本科生可通过 MyLeafy 服务器同步课表、成绩、排名、考试安排、教学计划和培养方案，也能查询空教室和查看热力图。登录过期时，请按提示验证。" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Undergraduates can sign in and refresh their timetable through MyLeafy over cellular data or regular Wi-Fi. If your session expires, follow the verification prompt. Graduate students still need the campus network or BJFU VPN."
+            "value" : "Over cellular data or regular Wi-Fi, undergraduates can use MyLeafy to sync timetables, grades, rankings, exams, teaching plans and program requirements, find classrooms and view the heatmap. Verify your account when prompted."
           }
         }
       }
@@ -17196,12 +17196,12 @@
     "稍后" : {
 
     },
-    "空教室查询来自学校教务系统，请连接校园网并保持教务登录态后再查询。" : {
+    "校内优先直连，校外通过 MyLeafy 服务器查询。请以教务系统的最新安排为准。" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The empty classroom query comes from the school's academic affairs system. Please connect to the campus network and keep the academic affairs login status before querying."
+            "value" : "MyLeafy uses the campus network when available and its server off campus. Check the academic portal for the latest schedule."
           }
         }
       }
@@ -19933,12 +19933,12 @@
         }
       }
     },
-    "连接 bjfu-wifi 后，如果手机能访问教务系统，MyLeafy 会优先直连学校登录和刷新课表。" : {
+    "连接 bjfu-wifi 后，如果手机能访问教务系统，MyLeafy 会优先直连学校登录和查询教务数据。" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When the academic portal is reachable on bjfu-wifi, MyLeafy connects directly to the university for sign-in and timetable updates."
+            "value" : "On bjfu-wifi, MyLeafy connects directly to the university for sign-in and academic queries when the portal is reachable."
           }
         }
       }
@@ -20793,42 +20793,42 @@
         }
       }
     },
-    "连接校园网后可从教务系统同步。" : {
+    "登录教务系统后即可同步。" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "After connecting to the campus network, it can be synchronized from the academic administration system."
+            "value" : "Sign in to the academic portal to sync."
           }
         }
       }
     },
-    "连接校园网后可获取最新成绩。" : {
+    "登录教务系统后可获取最新成绩。" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can get the latest results after connecting to the campus network."
+            "value" : "Sign in to the academic portal to refresh grades."
           }
         }
       }
     },
-    "连接校园网后可获取考试安排。" : {
+    "登录教务系统后可获取考试安排。" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "After connecting to the campus network, you can obtain the exam schedule."
+            "value" : "Sign in to the academic portal to refresh exams."
           }
         }
       }
     },
-    "连接校园网并保持教务登录态后，可从强智专业培养方案页面同步。" : {
+    "登录后可从强智教务系统同步培养方案。" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "After connecting to the campus network and keeping the academic administration login status, you can synchronize from the Qiangzhi professional training program page."
+            "value" : "Sign in to sync your program requirements."
           }
         }
       }
@@ -22049,12 +22049,12 @@
         }
       }
     },
-    "需连接校园网" : {
+    "教务系统查询" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Need to connect to campus network"
+            "value" : "Academic portal"
           }
         }
       }

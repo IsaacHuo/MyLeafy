@@ -14,6 +14,7 @@ extension SchoolNetworkManager {
         guard isLoggedIn else { throw URLError(.userAuthenticationRequired) }
         let semesterConfig = await SemesterConfig.refreshRemoteIfAvailable()
         try scope.check()
+        if let html = try await remoteAcademicDocument(.exams, semester: semesterConfig.semesterID) { return html }
         guard let url = URL(string: "\(baseURL)/jsxsd/xsks/xsksap_list") else {
             throw URLError(.badURL)
         }
@@ -91,6 +92,7 @@ extension SchoolNetworkManager {
         try requireUndergraduatePortal(for: "培养方案")
 
         guard isLoggedIn else { throw URLError(.userAuthenticationRequired) }
+        if let html = try await remoteAcademicDocument(.plan) { return html }
         guard let url = URL(string: "\(baseURL)/jsxsd/pyfa/pyfa_query") else {
             throw URLError(.badURL)
         }
@@ -119,6 +121,7 @@ extension SchoolNetworkManager {
         try requireUndergraduatePortal(for: "培养方案明细")
 
         guard isLoggedIn else { throw URLError(.userAuthenticationRequired) }
+        if let html = try await remoteAcademicDocument(.program) { return html }
         guard let url = URL(string: "\(baseURL)/jsxsd/pyfa/pyfazd_query") else {
             throw URLError(.badURL)
         }
@@ -151,12 +154,13 @@ extension SchoolNetworkManager {
         try requireUndergraduatePortal(for: "成绩排名")
 
         guard isLoggedIn else { throw URLError(.userAuthenticationRequired) }
+        if let html = try await remoteAcademicDocument(.ranking) { return html }
         guard let gradesURL = URL(string: "\(baseURL)/jsxsd/kscj/cjcx_list"),
               let referer = URL(string: "\(baseURL)/jsxsd/framework/xsMain.jsp") else {
             throw URLError(.badURL)
         }
 
-        let gradesHTML = try await fetchGrades()
+        let gradesHTML = try await fetchDirectGrades()
         try scope.check()
         if (try? HTMLParser.parseGradeRankings(html: gradesHTML)) != nil {
             return gradesHTML
@@ -264,7 +268,7 @@ extension SchoolNetworkManager {
         }
     }
 
-    private func isExamSchedulePage(_ html: String) -> Bool {
+    func isExamSchedulePage(_ html: String) -> Bool {
         (html.contains("id=\"dataList\"") || html.contains("id='dataList'")) &&
             (
                 html.contains("考试") ||
@@ -378,6 +382,16 @@ extension SchoolNetworkManager {
         ).day ?? 0
         let schedule = (week: days / 7 + 1, day: ((schoolCalendar.component(.weekday, from: selectedDay) + 5) % 7) + 1)
         let dateString = DateFormatters.queryDate.string(from: date)
+
+        if let html = try await remoteAcademicDocument(
+            .classrooms, semester: semesterConfig.semesterID, week: schedule.week,
+            weekday: schedule.day, start: start, end: end
+        ) {
+            guard isEmptyClassroomPage(html) else {
+                throw SchoolNetworkError.classroomDataUnavailable("未能确认教室占用数据。")
+            }
+            return html
+        }
 
         let path = "\(baseURL)/jsxsd/kbxx/jsjy_query2"
         guard var components = URLComponents(string: path) else {

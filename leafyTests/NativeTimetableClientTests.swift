@@ -47,6 +47,23 @@ final class NativeTimetableClientTests: XCTestCase {
         }
     }
 
+    func testSchoolDocumentsRequireMatchingAccountPortalAndKind() throws {
+        for kind in [NativeTimetableClient.Resource.grades, .ranking, .exams, .plan, .program, .classrooms] {
+            let value = NativeTimetableClient.SchoolDocument(
+                portal: "undergraduate", account: "TEST123", kind: kind.rawValue, document: "<table></table>"
+            )
+            XCTAssertEqual(try value.checked(for: kind, account: "test123"), "<table></table>")
+            XCTAssertThrowsError(try value.checked(for: kind, account: "other"))
+            XCTAssertThrowsError(try value.checked(for: kind == .grades ? .plan : .grades, account: "TEST123"))
+        }
+        for (portal, html) in [("graduate", "<table></table>"), ("undergraduate", "  ")] {
+            let value = NativeTimetableClient.SchoolDocument(
+                portal: portal, account: "TEST123", kind: "grades", document: html
+            )
+            XCTAssertThrowsError(try value.checked(for: .grades, account: "TEST123"))
+        }
+    }
+
     func testDirectConnectionOnlyForRoutingFailures() {
         for code in ["school_portal_disabled", "school_bridge_offline"] {
             XCTAssertTrue(NativeTimetableClient.canUseDirectConnection(

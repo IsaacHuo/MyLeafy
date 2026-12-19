@@ -11,6 +11,32 @@ nonisolated enum NativeTimetableClient {
         var challengeId: String?
         var password: String?
         var captcha: String?
+        var kind: String?
+        var semesterId: String?
+        var week: Int?
+        var weekday: Int?
+        var start: Int?
+        var end: Int?
+        var candidate: Int?
+    }
+
+    enum Resource: String, Sendable {
+        case grades, ranking, exams, plan, program, classrooms
+    }
+
+    struct SchoolDocument: Decodable, Sendable {
+        let portal: String
+        let account: String
+        let kind: String
+        let document: String
+
+        func checked(for expected: Resource, account expectedAccount: String) throws -> String {
+            guard portal == "undergraduate", account == expectedAccount.uppercased(), kind == expected.rawValue,
+                  !document.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw SchoolNetworkError.featureUnavailable("无法确认教务数据的身份或类型，已保留原有缓存。")
+            }
+            return document
+        }
     }
 
     struct Challenge: Decodable, Sendable {
@@ -73,6 +99,7 @@ nonisolated enum NativeTimetableClient {
     }
 
     static func request<T: Decodable & Sendable>(_ input: Input) async throws -> T {
+        let path = input.operation == "document" ? "/v1/academics/native/document" : Self.path
         let client = try MyLeafyBackendEnvironment.client()
         try await client.establishSession()
         do {
@@ -200,6 +227,55 @@ extension SchoolNetworkManager {
     }
 
     func remoteTimetable() async throws -> FetchedTimetableDocument? {
+        try await routedSchoolRead { account, portal in
+            let result: NativeTimetableClient.Timetable = try await NativeTimetableClient.request(
+                .init(operation: "refresh", portal: portal.rawValue, account: account)
+            )
+            return try result.checkedDocument(account: account, portal: portal)
+        }
+    }
+
+    func remoteAcademicDocument(
+        _ resource: NativeTimetableClient.Resource, semester: String? = nil, week: Int? = nil,
+        weekday: Int? = nil, start: Int? = nil, end: Int? = nil
+    ) async throws -> String? {
+        try await routedSchoolRead { account, portal in
+            guard portal == .undergraduate else { throw SchoolNetworkError.featureUnavailable("仅支持本科教务。") }
+            func read(_ kind: NativeTimetableClient.Resource, candidate: Int? = nil) async throws -> String {
+                try Task.checkCancellation()
+                let result: NativeTimetableClient.SchoolDocument = try await NativeTimetableClient.request(
+                    .init(operation: "document", portal: portal.rawValue, account: account,
+                          kind: kind.rawValue, semesterId: semester, week: week, weekday: weekday,
+                          start: start, end: end, candidate: candidate)
+                )
+                return try result.checked(for: kind, account: account)
+            }
+
+            let first = try await read(resource == .ranking ? .grades : resource)
+            switch resource {
+            case .ranking:
+                if (try? HTMLParser.parseGradeRankings(html: first)) != nil { return first }
+            case .exams:
+                if self.isExamSchedulePage(first) { return first }
+            default:
+                return first
+            }
+            // Match the fixed alternate pages used by the direct school connector.
+            for index in 0 ..< (resource == .ranking ? 5 : 4) {
+                do {
+                    let html = try await read(resource, candidate: index)
+                    if resource == .ranking {
+                        if (try? HTMLParser.parseGradeRankings(html: html)) != nil { return html }
+                    } else if self.isExamSchedulePage(html) { return html }
+                } catch let error as MyLeafyBackendError where error.code == "school_response_invalid" {
+                    continue
+                }
+            }
+            throw SchoolNetworkError.featureUnavailable(resource == .ranking ? "教务暂未开放成绩排名。" : "考试安排页面未返回可解析的数据。")
+        }
+    }
+
+    private func routedSchoolRead<T>(_ read: (String, SchoolPortal) async throws -> T) async throws -> T? {
         guard !AppRuntimeEnvironment.isRunningUnitTests, ActiveCampusContext.descriptor.id == .bjfu,
               let account = authenticatedEduID, !account.isEmpty else { return nil }
         let scope = CampusOperationScope()
@@ -207,11 +283,9 @@ extension SchoolNetworkManager {
         if try await campusPortalIsReachable(portal) { return nil }
         try scope.check()
         do {
-            let result: NativeTimetableClient.Timetable = try await NativeTimetableClient.request(
-                .init(operation: "refresh", portal: portal.rawValue, account: account)
-            )
+            let value = try await read(account, portal)
             try scope.check()
-            return try result.checkedDocument(account: account, portal: portal)
+            return value
         } catch where NativeTimetableClient.canUseDirectConnection(error) {
             try scope.check()
             return nil

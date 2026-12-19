@@ -51,7 +51,7 @@ struct ExamScheduleView: View {
                     ContentUnavailableView {
                         Label("暂无考试安排", systemImage: "doc.text.magnifyingglass")
                     } description: {
-                        Text(isCustomCampus ? "手动添加或导入考试后，会显示在考试安排和课表考试提示中。" : "连接校园网后可获取考试安排。")
+                        Text(isCustomCampus ? "手动添加或导入考试后，会显示在考试安排和课表考试提示中。" : "登录教务系统后可获取考试安排。")
                     } actions: {
                         if isCustomCampus {
                             Button {
@@ -209,7 +209,7 @@ struct ExamScheduleView: View {
                     progressController.clear()
                     if exams.isEmpty {
                         errorMessage = networkManager.hasCachedIdentity
-                            ? "本地身份已识别，但刷新考试安排需要连接校园网并重新建立教务登录态。"
+                            ? "请重新登录教务系统以刷新考试安排。"
                             : "请先连接校园网登录教务系统。"
                     }
                 }
@@ -777,7 +777,7 @@ struct TeachingPlanView: View {
                     ContentUnavailableView(
                         "暂无教学计划",
                         systemImage: "list.clipboard",
-                        description: Text(isCustomCampus ? "通用入口暂需手动维护，第一版暂无导入入口。" : "连接校园网后可从教务系统同步。")
+                        description: Text(isCustomCampus ? "通用入口暂需手动维护，第一版暂无导入入口。" : "登录教务系统后即可同步。")
                     )
                 }
             }
@@ -972,7 +972,7 @@ struct TeachingPlanView: View {
                 } else if force || sections.isEmpty {
                     progressController.clear()
                     errorMessage = networkManager.hasCachedIdentity
-                        ? "本地身份已识别，但同步教学计划需要连接校园网并重新建立教务登录态。"
+                        ? "请重新登录教务系统以同步教学计划。"
                         : "请先连接校园网登录教务系统。"
                 }
             }
@@ -1074,7 +1074,7 @@ private struct GraduationProgressSummaryView: View {
                     publicElectiveDistribution(summary: creditSummary)
                 }
             } else {
-                Text("暂无培养方案缓存。连接校园网同步后，将按公选课、专选课和其他类别显示毕业要求。")
+                Text("同步培养方案后，将按公选课、专选课和其他类别显示毕业要求。")
                     .leafyBody()
                     .foregroundStyle(AppTheme.secondaryText)
             }
@@ -1269,7 +1269,7 @@ struct TrainingProgramView: View {
                         "暂无培养方案",
                         systemImage: "graduationcap",
                         description: Text(isCustomCampus ? "通用入口暂需手动维护，第一版暂无培养方案导入入口。" :
-                            "连接校园网并保持教务登录态后，可从强智专业培养方案页面同步。")
+                            "登录后可从强智教务系统同步培养方案。")
                     )
                 }
             }
@@ -1539,7 +1539,7 @@ struct TrainingProgramView: View {
                 } else if force || (document == nil && requirements.isEmpty) {
                     progressController.clear()
                     errorMessage = networkManager.hasCachedIdentity
-                        ? "本地身份已识别，但同步培养方案需要连接校园网并重新建立教务登录态。"
+                        ? "请重新登录教务系统以同步培养方案。"
                         : "请先连接校园网登录教务系统。"
                 }
             }
@@ -1731,10 +1731,10 @@ struct EmptyClassroomView: View {
                         .frame(width: 22, height: 22)
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(isCustomCampus ? "暂无导入入口" : "需连接校园网")
+                        Text(isCustomCampus ? "暂无导入入口" : "教务系统查询")
                             .fontWeight(.semibold)
                             .foregroundStyle(AppTheme.primaryText)
-                        Text(isCustomCampus ? "通用入口暂需手动维护，第一版不接学校空教室网络查询。" : "空教室查询来自学校教务系统，请连接校园网并保持教务登录态后再查询。")
+                        Text(isCustomCampus ? "通用入口暂需手动维护，第一版不接学校空教室网络查询。" : "校内优先直连，校外通过 MyLeafy 服务器查询。请以教务系统的最新安排为准。")
                             .microCaption()
                             .foregroundStyle(AppTheme.secondaryText)
                     }

@@ -316,7 +316,7 @@ struct GradesView: View {
             ContentUnavailableView {
                 Label("暂无成绩缓存", systemImage: "list.bullet.rectangle.portrait")
             } description: {
-                Text(isCustomCampus ? "可以从教务系统导出表格后按模板整理；也可以先只使用课表和考试功能。" : "连接校园网后可获取最新成绩。")
+                Text(isCustomCampus ? "可以从教务系统导出表格后按模板整理；也可以先只使用课表和考试功能。" : "登录教务系统后可获取最新成绩。")
             } actions: {
                 if isCustomCampus {
                     Button {
@@ -526,7 +526,7 @@ struct GradesView: View {
             } else {
                 progressController.clear()
                 alertMessage = networkManager.hasCachedIdentity
-                    ? L10n.text("本地身份已识别，但刷新成绩需要连接校园网并重新建立教务登录态。", language: leafyLanguage)
+                    ? L10n.text("请重新登录教务系统以刷新成绩。", language: leafyLanguage)
                     : L10n.text("请先连接校园网登录教务系统。", language: leafyLanguage)
                 showAlert = true
             }

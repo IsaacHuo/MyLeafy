@@ -193,12 +193,17 @@ enum SchoolDataSyncService {
 
             do {
                 progressReporter?(.begin(.fetchingRankings))
-                let html = try await networkManager.fetchGradeRankings()
-                try scope.check()
-                let parsed = try HTMLParser.parseGradeRankings(html: html)
-                gradeRankingsToSave = parsed
-                if let creditSummary = try? HTMLParser.parseGradeCreditSummary(html: html) {
-                    gradeCreditSummaryToSave = creditSummary
+                let parsed: [GradeRankingRecord]
+                if let existing = gradeRankingsToSave {
+                    parsed = existing
+                } else {
+                    let html = try await networkManager.fetchGradeRankings()
+                    try scope.check()
+                    parsed = try HTMLParser.parseGradeRankings(html: html)
+                    gradeRankingsToSave = parsed
+                    if let creditSummary = try? HTMLParser.parseGradeCreditSummary(html: html) {
+                        gradeCreditSummaryToSave = creditSummary
+                    }
                 }
                 successfulOperationCount += 1
                 results.append(L10n.text("排名 %d 条", language: language, parsed.count))
@@ -405,7 +410,7 @@ enum SchoolDataSyncService {
     ) -> SchoolDataSyncOutcome {
         if timetableSaved {
             return .partialSuccess(L10n.text(
-                "课表已更新。其他教务数据暂时无法获取，请连接校园网后重试。原有缓存已保留。",
+                "课表已更新。其他教务数据暂时无法获取，已保留原有缓存，请稍后重试。",
                 language: language
             ))
         }

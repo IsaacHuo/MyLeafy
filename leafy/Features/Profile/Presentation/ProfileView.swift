@@ -1588,7 +1588,7 @@ private struct LeafyGuideAndDataSecurityView: View {
             title: "数据来源",
             intro: "课表、成绩等教务数据来自北京林业大学强智教务系统。查询由用户主动发起，解析结果按功能保存在本机。",
             rows: [
-                ManualInfo(title: "校园网要求", body: "北林强智教务系统通常只能通过校园网或学校认可的 VPN 访问。浏览器无法打开教务系统时，App 也无法同步相关数据。"),
+                ManualInfo(title: "校园网要求", body: "本科教务优先直连学校，校外可通过 MyLeafy 服务器查询。研究生目前仍需校园网或北林 VPN。"),
                 ManualInfo(title: "教务数据", body: "课表、成绩、考试安排、教学计划、培养方案、空闲教室和教室占用来自北林教务页面。解析结果用于展示、检索和离线查看。"),
                 ManualInfo(title: "本机数据", body: "随记、个人日程、课程备注、课表提醒、收藏、学习资料、学习空间、任务、专注记录和体测记录由用户在当前设备创建、导入或维护。"),
                 ManualInfo(title: "登录状态", body: "学校登录状态用于减少重复认证。会话失效、网络切换或学校页面变化时，相关功能会要求重新登录。"),
@@ -2254,23 +2254,23 @@ private struct CampusNetworkConnectionGuideView: View {
                 Label("连接 bjfu-wifi", systemImage: "wifi")
                     .leafyHeadline()
 
-                Text("连接 bjfu-wifi 后，如果手机能访问教务系统，MyLeafy 会优先直连学校登录和刷新课表。")
+                Text("连接 bjfu-wifi 后，如果手机能访问教务系统，MyLeafy 会优先直连学校登录和查询教务数据。")
                     .leafyBody()
                     .foregroundStyle(AppTheme.secondaryText)
             }
 
             Section("在校外") {
-                Label("本科生校外登录与课表", systemImage: "calendar")
+                Label("本科生校外查询", systemImage: "calendar")
                     .leafyHeadline()
 
-                Text("使用手机流量或普通 Wi-Fi 时，本科生可通过 MyLeafy 服务器登录和刷新课表。登录过期时，请按提示完成验证。研究生目前仍需连接校园网或北林 VPN。")
+                Text("使用流量或普通 Wi-Fi 时，本科生可通过 MyLeafy 服务器同步课表、成绩、排名、考试安排、教学计划和培养方案，也能查询空教室和查看热力图。登录过期时，请按提示验证。")
                     .leafyBody()
                     .foregroundStyle(AppTheme.secondaryText)
 
                 Label("通过北林 VPN 连接", systemImage: "network.badge.shield.half.filled")
                     .leafyHeadline()
 
-                Text("查询成绩、排名、考试安排、教学计划、培养方案或空教室，仍需连接校园网。在校外，可用 EasyConnect 连接北林 VPN 后再试。")
+                Text("研究生目前仍需连接校园网或北林 VPN。本科生遇到校外服务中断时，也可使用 EasyConnect 连接北林 VPN 后重试。")
                     .leafyBody()
                     .foregroundStyle(AppTheme.secondaryText)
 
@@ -2288,7 +2288,7 @@ private struct CampusNetworkConnectionGuideView: View {
             }
 
             Section {
-                Text("如果课表已更新，但其他项目同步失败，请连接校园网或北林 VPN 后再同步。无需清除缓存。")
+                Text("部分项目同步失败时，已更新的数据会保留。稍后重试即可，无需清除缓存。")
                     .leafyBody()
                     .foregroundStyle(AppTheme.secondaryText)
             }
