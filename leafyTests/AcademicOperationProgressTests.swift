@@ -2,6 +2,11 @@ import XCTest
 @testable import Leafy
 
 final class AcademicOperationProgressTests: XCTestCase {
+    func testBadHTTPResponseStopsRepeatedSchoolRequests() {
+        XCTAssertTrue(SchoolDataSyncContinuationPolicy.shouldStop(after: URLError(.badServerResponse)))
+        XCTAssertFalse(SchoolDataSyncContinuationPolicy.shouldStop(after: URLError(.cannotParseResponse)))
+    }
+
     func testCampusNetworkFailureStopsMultiStepSync() {
         XCTAssertTrue(
             SchoolDataSyncContinuationPolicy.shouldStop(

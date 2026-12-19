@@ -6,7 +6,7 @@ nonisolated enum SchoolDataSyncContinuationPolicy {
         if case SchoolNetworkError.campusNetworkRequired = error {
             return true
         }
-        return false
+        return (error as? URLError)?.code == .badServerResponse
     }
 }
 
@@ -92,7 +92,7 @@ enum SchoolDataSyncService {
         }
 
         guard networkManager.isLoggedIn else {
-            return .needsReauthentication(.schoolDataSync)
+            return .needsReauthentication(.timetable(portal: networkManager.currentPortal))
         }
 
         let scope = CampusOperationScope()
@@ -101,6 +101,7 @@ enum SchoolDataSyncService {
         guard scope.isCurrent, !Task.isCancelled else { return .cancelled }
 
         var results: [String] = []
+        var timetableSaved = false
         var successfulOperationCount = 0
         var failedOperationCount = 0
         var refreshedScopes: Set<SchoolDataRefreshScope> = []
@@ -125,6 +126,7 @@ enum SchoolDataSyncService {
                 modelContext: modelContext,
                 scope: scope
             )
+            timetableSaved = true
             successfulOperationCount += 1
             results.append(L10n.text(
                 "课表 %d 门",
@@ -146,12 +148,11 @@ enum SchoolDataSyncService {
         } catch {
             if scope.wasCancelled(error) { return .cancelled }
             if SchoolDataSyncContinuationPolicy.shouldStop(after: error) {
-                progressReporter?(.fail(.fetchingTimetable, error.localizedDescription))
-                return campusNetworkFailure(language: language)
+                return campusNetworkFailure(language: language, timetableSaved: timetableSaved)
             }
             if requiresReauthentication(error, userInitiated: userInitiated) {
                 progressReporter?(.fail(.fetchingTimetable, error.localizedDescription))
-                return .needsReauthentication(.schoolDataSync)
+                return .needsReauthentication(.timetable(portal: networkManager.currentPortal))
             }
             progressReporter?(.fail(.fetchingTimetable, error.localizedDescription))
             TimetableCacheMetadata.lastFailureMessage = error.localizedDescription
@@ -179,7 +180,7 @@ enum SchoolDataSyncService {
                 if scope.wasCancelled(error) { return .cancelled }
                 if SchoolDataSyncContinuationPolicy.shouldStop(after: error) {
                     progressReporter?(.fail(.fetchingGrades, error.localizedDescription))
-                    return campusNetworkFailure(language: language)
+                    return campusNetworkFailure(language: language, timetableSaved: timetableSaved)
                 }
                 if requiresReauthentication(error, userInitiated: userInitiated) {
                     progressReporter?(.fail(.fetchingGrades, error.localizedDescription))
@@ -205,7 +206,7 @@ enum SchoolDataSyncService {
                 if scope.wasCancelled(error) { return .cancelled }
                 if SchoolDataSyncContinuationPolicy.shouldStop(after: error) {
                     progressReporter?(.fail(.fetchingRankings, error.localizedDescription))
-                    return campusNetworkFailure(language: language)
+                    return campusNetworkFailure(language: language, timetableSaved: timetableSaved)
                 }
                 if requiresReauthentication(error, userInitiated: userInitiated) {
                     progressReporter?(.fail(.fetchingRankings, error.localizedDescription))
@@ -227,7 +228,7 @@ enum SchoolDataSyncService {
                 if scope.wasCancelled(error) { return .cancelled }
                 if SchoolDataSyncContinuationPolicy.shouldStop(after: error) {
                     progressReporter?(.fail(.fetchingExams, error.localizedDescription))
-                    return campusNetworkFailure(language: language)
+                    return campusNetworkFailure(language: language, timetableSaved: timetableSaved)
                 }
                 if requiresReauthentication(error, userInitiated: userInitiated) {
                     progressReporter?(.fail(.fetchingExams, error.localizedDescription))
@@ -251,7 +252,7 @@ enum SchoolDataSyncService {
                 if scope.wasCancelled(error) { return .cancelled }
                 if SchoolDataSyncContinuationPolicy.shouldStop(after: error) {
                     progressReporter?(.fail(.fetchingTeachingPlan, error.localizedDescription))
-                    return campusNetworkFailure(language: language)
+                    return campusNetworkFailure(language: language, timetableSaved: timetableSaved)
                 }
                 if requiresReauthentication(error, userInitiated: userInitiated) {
                     progressReporter?(.fail(.fetchingTeachingPlan, error.localizedDescription))
@@ -275,7 +276,7 @@ enum SchoolDataSyncService {
                 if scope.wasCancelled(error) { return .cancelled }
                 if SchoolDataSyncContinuationPolicy.shouldStop(after: error) {
                     progressReporter?(.fail(.fetchingTrainingProgram, error.localizedDescription))
-                    return campusNetworkFailure(language: language)
+                    return campusNetworkFailure(language: language, timetableSaved: timetableSaved)
                 }
                 if requiresReauthentication(error, userInitiated: userInitiated) {
                     progressReporter?(.fail(.fetchingTrainingProgram, error.localizedDescription))
@@ -400,9 +401,15 @@ enum SchoolDataSyncService {
     }
 
     private static func campusNetworkFailure(
-        language: AppLanguagePreference
+        language: AppLanguagePreference, timetableSaved: Bool
     ) -> SchoolDataSyncOutcome {
-        .failure(
+        if timetableSaved {
+            return .partialSuccess(L10n.text(
+                "课表已更新。其他教务数据暂时无法获取，请连接校园网后重试。原有缓存已保留。",
+                language: language
+            ))
+        }
+        return .failure(
             L10n.text(
                 "暂时无法访问教务系统。请连接 bjfu-wifi 或北林 VPN 后，再次点击同步或刷新。",
                 language: language

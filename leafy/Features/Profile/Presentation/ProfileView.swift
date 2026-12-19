@@ -2108,7 +2108,7 @@ private struct CacheAndSyncView: View {
            !ReviewDemoMode.isEnabled,
            let request = SchoolReauthentication.preflightRequest(
                networkManager: networkManager,
-               context: .schoolDataSync,
+               context: .timetable(portal: networkManager.currentPortal),
                allowsAutomaticAttempt: allowsAutomaticRecovery
            ) {
             reauthenticationRequest = request
