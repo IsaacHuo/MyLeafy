@@ -310,7 +310,7 @@ extension SchoolNetworkManager {
         return false
     }
 
-    private func undergraduateLoginKey(from data: Data, response: URLResponse) throws -> String {
+    func undergraduateLoginKey(from data: Data, response: URLResponse) throws -> String {
         guard let response = response as? HTTPURLResponse, (200 ... 299).contains(response.statusCode) else {
             throw SchoolNetworkError.loginUnavailable("学校登录服务暂时不可用，请刷新验证码后重试。")
         }

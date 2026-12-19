@@ -4,6 +4,49 @@ import XCTest
 
 @MainActor
 final class NativeTimetableClientTests: XCTestCase {
+    func testCampusProbeRequiresTheSelectedSchoolAndDoesNotSendCookies() async throws {
+        let manager = SchoolNetworkManager.shared
+        let original = manager.persistedCookieValues
+        func reachable(_ portal: SchoolPortal, _ body: String, status: Int = 200,
+                       redirected: Bool = false) async throws -> Bool {
+            try await manager.campusPortalIsReachable(portal) { request in
+                XCTAssertFalse(request.allowsCellularAccess)
+                XCTAssertFalse(request.httpShouldHandleCookies)
+                XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
+                XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+                XCTAssertNil(request.httpBody)
+                XCTAssertLessThanOrEqual(request.timeoutInterval, 1.5)
+                let url = redirected ? URL(string: "https://example.invalid/")! : request.url!
+                let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil,
+                                               headerFields: ["Set-Cookie": "JSESSIONID=unused"])!
+                return (Data(body.utf8), response)
+            }
+        }
+
+        let undergraduate = try await reachable(.undergraduate, "sample#1234")
+        let graduate = try await reachable(.graduate, "<input id='pubkey' value='key'><form action='stulogin_do'>")
+        let wrongPortal = try await reachable(.graduate, "sample#1234")
+        let captive = try await reachable(.undergraduate, "<html>Wi-Fi 登录</html>")
+        let unavailable = try await reachable(.undergraduate, "sample#1234", status: 503)
+        let redirected = try await reachable(.undergraduate, "sample#1234", redirected: true)
+        let timedOut = try await manager.campusPortalIsReachable(.undergraduate) { _ in throw URLError(.timedOut) }
+        XCTAssertTrue(undergraduate)
+        XCTAssertTrue(graduate)
+        XCTAssertFalse(wrongPortal || captive || unavailable || redirected || timedOut)
+        XCTAssertEqual(manager.persistedCookieValues, original)
+    }
+
+    func testCancelledCampusProbeDoesNotChangeRoute() async {
+        do {
+            _ = try await SchoolNetworkManager.shared.campusPortalIsReachable(.graduate) { _ in
+                throw URLError(.cancelled)
+            }
+            XCTFail("A cancelled operation must not contact another service")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+    }
+
     func testDirectConnectionOnlyForRoutingFailures() {
         for code in ["school_portal_disabled", "school_bridge_offline"] {
             XCTAssertTrue(NativeTimetableClient.canUseDirectConnection(

@@ -85,10 +85,74 @@ nonisolated enum NativeTimetableClient {
     }
 }
 
+private final class CampusProbeDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
+
 extension SchoolNetworkManager {
+    // Never share the probe's response cookies with a signed-in school session.
+    func campusPortalIsReachable(
+        _ portal: SchoolPortal,
+        load: ((URLRequest) async throws -> (Data, URLResponse))? = nil
+    ) async throws -> Bool {
+        let endpoint = portal == .undergraduate
+            ? URL(string: "\(baseURL)/Logon.do?method=logon&flag=sess")
+            : graduateURL(path: "/home/stulogin")
+        guard let endpoint else { return false }
+        var request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 1.5)
+        request.allowsCellularAccess = false
+        request.httpShouldHandleCookies = false
+        let scope = CampusOperationScope()
+        do {
+            let result: (Data, URLResponse)
+            if let load {
+                result = try await load(request)
+            } else {
+                guard !AppRuntimeEnvironment.isRunningUnitTests else { return false }
+                let configuration = URLSessionConfiguration.ephemeral
+                configuration.httpCookieStorage = nil
+                configuration.urlCredentialStorage = nil
+                configuration.urlCache = nil
+                configuration.timeoutIntervalForResource = 1.5
+                let probe = URLSession(
+                    configuration: configuration,
+                    delegate: CampusProbeDelegate(),
+                    delegateQueue: nil
+                )
+                defer { probe.invalidateAndCancel() }
+                result = try await probe.data(for: request)
+            }
+            try scope.check()
+            guard let response = result.1 as? HTTPURLResponse, response.url == endpoint,
+                  response.statusCode == 200, result.0.count <= 512 * 1024 else { return false }
+            switch portal {
+            case .undergraduate:
+                guard result.0.count <= 4096 else { return false }
+                _ = try undergraduateLoginKey(from: result.0, response: response)
+            case .graduate:
+                let html = try decodedHTML(from: result.0)
+                guard html.contains("stulogin_do") || html.contains("verificationcode") else { return false }
+                _ = try extractGraduatePublicKey(from: html)
+            }
+            return true
+        } catch {
+            if scope.wasCancelled(error) { throw CancellationError() }
+            return false
+        }
+    }
+
     func remoteChallenge(for portal: SchoolPortal) async throws -> SchoolCaptchaChallenge? {
         guard !ReviewDemoMode.isEnabled, !AppRuntimeEnvironment.isRunningUnitTests else { return nil }
+        pendingRemoteLogin = nil
         let scope = CampusOperationScope()
+        if try await campusPortalIsReachable(portal) { return nil }
+        try scope.check()
         do {
             let result: NativeTimetableClient.Challenge = try await NativeTimetableClient.request(
                 .init(operation: "challenge", portal: portal.rawValue)
@@ -140,6 +204,8 @@ extension SchoolNetworkManager {
               let account = authenticatedEduID, !account.isEmpty else { return nil }
         let scope = CampusOperationScope()
         let portal = currentPortal
+        if try await campusPortalIsReachable(portal) { return nil }
+        try scope.check()
         do {
             let result: NativeTimetableClient.Timetable = try await NativeTimetableClient.request(
                 .init(operation: "refresh", portal: portal.rawValue, account: account)
