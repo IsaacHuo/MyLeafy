@@ -150,10 +150,7 @@ android/secrets.properties
 
 # Backend local runtime data and dependencies
 .wrangler/
-/backend/.local/
-/backend/node_modules/
 
-/backend/scripts/__pycache__/
 __pycache__/
 /deployment-report/
 /acceptance/

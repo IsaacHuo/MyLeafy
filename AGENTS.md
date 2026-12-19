@@ -1,6 +1,6 @@
 # AGENTS.md
 
-MyLeafy 是 iOS、Android、ECS 后端与官网/运营后台共用的 Monorepo。两端共享业务语义与协议，保留平台交互差异，独立验证和发版。
+MyLeafy 是 iOS、Android 与官网/运营后台共用的 Monorepo。ECS 后端在独立的 MyLeafy-Backend 仓库维护。两端共享业务语义与协议，保留平台交互差异，独立验证和发版。
 
 ## 仓库知识与任务入口
 
@@ -51,7 +51,7 @@ MyLeafy 是 iOS、Android、ECS 后端与官网/运营后台共用的 Monorepo�
 | Swift | `bash scripts/format-swift.sh <任务文件...>`，随后同参数加 `--check`；完整检查省略路径，覆盖 App、测试及扩展 |
 | Kotlin / Gradle | `cd android && ./gradlew spotlessApply spotlessCheck`；存在无关编辑时用文档中的绝对路径筛选方式，只处理任务文件 |
 | CI 选择规则 | `python3 -m unittest discover -s scripts -p 'test_ci_*.py'` |
-| Backend | backend 内 `npm ci`、`npm run typecheck`、`npm run check:contracts`、`npm test` |
+| 交付 | `python3 -m unittest discover -s scripts/android-release` 和 `python3 -m unittest discover -s scripts/ecs`。后端在独立仓执行 Backend CI |
 | 官网/admin | site 内 `npm ci`、`npm run typecheck`、`npm test`；交互改动验证相关 Playwright 流程 |
 
 - 本地运行与风险相称的构建和测试，遵守用户对当前任务的验证限制。iOS 构建使用任务专用 DerivedData，避免并行 Xcode 构建，关闭索引存储。

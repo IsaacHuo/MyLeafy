@@ -17,7 +17,7 @@ jobs:
     outputs:
       ios: ${{ steps.changes.outputs.ios }}
       android: ${{ steps.changes.outputs.android }}
-      backend: ${{ steps.changes.outputs.backend }}
+      delivery: ${{ steps.changes.outputs.delivery }}
       site: ${{ steps.changes.outputs.site }}
       supabase: ${{ steps.changes.outputs.supabase }}
     steps:
@@ -44,10 +44,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/android-ci.yml
-  backend:
+  delivery:
     needs: changes
-    if: needs.changes.outputs.backend == 'true'
-    uses: ./.github/workflows/backend-ci.yml
+    if: needs.changes.outputs.delivery == 'true'
+    uses: ./.github/workflows/delivery-ci.yml
   site:
     needs: changes
     if: needs.changes.outputs.site == 'true'
@@ -59,7 +59,7 @@ jobs:
   result:
     name: CI result
     if: ${{ always() && !cancelled() }}
-    needs: [changes, safety, ios, android, backend, site, supabase]
+    needs: [changes, safety, ios, android, delivery, site, supabase]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

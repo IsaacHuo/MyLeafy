@@ -1,8 +1,0 @@
-[Unit]
-Description=Daily MyLeafy encrypted backup (%i)
-[Timer]
-OnCalendar=*-*-* 19:30:00 UTC
-Persistent=true
-RandomizedDelaySec=300
-[Install]
-WantedBy=timers.target

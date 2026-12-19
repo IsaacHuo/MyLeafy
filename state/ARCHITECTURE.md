@@ -225,7 +225,7 @@ React 运营后台 → Caddy / Node /api/admin/*（HttpOnly Cookie、CSRF、Orig
 分享页面 → MYLEAFY_PUBLIC_API 服务绑定 → /v1/share-preview
 ```
 
-网站代理只使用 Worker 服务绑定，浏览器不持有服务端密钥。后台媒体预览使用短期签名地址，并在读取时复核管理员会话。73 个前端管理操作由 `backend/scripts/check-client-contracts.ts` 核对路由覆盖。部署、数据搬迁与代码构建证据分别记录，代码接入不代表生产已切换。
+网站代理由独立后端 Node 进程内部调用，浏览器不持有服务端密钥。后台媒体预览使用短期签名地址，并在读取时复核管理员会话。前端管理操作由独立仓 `backend/scripts/check-client-contracts.ts` 核对路由覆盖。部署、数据搬迁与代码构建证据分别记录，代码接入不代表生产已切换。
 
 ## 8. 导航与深链
 
@@ -287,10 +287,10 @@ Widget 文案显式读取 App Group 所选语言的资源；时间文本使用 2
 
 管理处理器仅由同域网站代理在进程内调用；API 主机不挂载直接管理路由。WebSocket 使用进程内房间并保留 outbox、权限及撤权检查；四项 Cron 沿用 UTC。受保护 env、加密备份和 TLS 私钥不在 Git 中。恢复和部署见 [ECS 交付](../docs/operations/ecs-delivery.md)，机器配置见 [Configuration](https://github.com/IsaacHuo/Configuration/tree/main/myleafy-ecs)。
 
-- `backend/`：Node API、SQLite migrations、文件/实时/任务运行层与迁移工具。
+- 独立 MyLeafy-Backend 仓库的 backend/ 维护 Node API、迁移、实时服务、定时任务和同域代理。本仓 scripts/ecs 与 scripts/android-release 维护发布工具。
 - `supabase/`：旧版客户端独立服务，继续保留。
 - 业务使用既有 `/v1`；后台使用 HttpOnly Cookie、CSRF/Origin、服务端权限和审计，不向浏览器传递数据库、邮件或发布密钥。
-- `site/`：官网使用 React/Vite + Tailwind/Radix；admin 使用 Refine 5 / Ant Design 5，生产交付证据见 CURRENT。`site/functions/` 的接口由 Node 适配器组合，后台保持 lazy 加载；运行时不需要 Cloudflare 服务绑定。
+- `site/`：官网使用 React/Vite + Tailwind/Radix；admin 使用 Refine 5 / Ant Design 5，生产交付证据见 CURRENT。独立仓 `backend/site-proxy/` 的接口由 Node 适配器组合，后台保持 lazy 加载；运行时不需要 Cloudflare 服务绑定。
 - 客户端 `Services/Cloudflare/` 和有关类型名保留为内部标识，原域名与协议保持；不代表请求仍由 Cloudflare 承载。
 - 原 Cloudflare 已冻结写入、停用 Cron、解绑服务域名并禁用旧工作流；数据至少保留七天，清退另行确认。`support@myleafy.space` 已迁至阿里邮箱免费版，所有者确认收信与回复成功；阿里云权威 DNS 使用 qiye MX/SPF，Cloudflare Email Routing 已关闭、旧 Cloudflare MX/SPF/DKIM 已移除。验证码仍由 ECS 调用 Resend，其 DNS 与凭据保持。邮箱为独立云产品，换 ECS 不迁邮箱数据或密码；旧 Cloudflare Zone 随退役另行确认。
 
@@ -436,7 +436,7 @@ Widget 文案显式读取 App Group 所选语言的资源；时间文本使用 2
 | Android 单元/导航/截图测试 | `android/app/src/test/`（JVM 契约与 Roborazzi golden，截图以 JUnit category 隔离）、`android/app/src/test/screenshots/`（受版本控制基准图）与 `android/app/src/androidTest/`（scoped Room + Compose 根导航/照片背景生命周期测试）；`.github/workflows/android-ci.yml` 在 Android/contracts 或共享格式配置变化时执行固定 Spotless/ktlint 检查、assemble、JVM tests、lint 与 Roborazzi verify，失败时上传实际图和差异产物 |
 | Android 发布 | `android-prepare.yml` 仅手动对 main 基础 CI 通过的新 versionCode 准备正式签名私有 draft 候选，SQLite migration 0011 保存候选身份；admin 下载验收，超级管理员保存发布授权并调用 `android-release.yml`。工作流领取与自身 run 绑定的授权，核验原 APK，不重新构建；同一 APK/校验/build-info 发布到 ECS/GitHub，回读后登记 SQLite 0010。正式上传/登记必须匹配授权，撤回保留历史审计。生产接通状态见 CURRENT |
 | 教务解析回归 | 固定 HTML 样本测试 |
-| ECS 后端 | `backend/tests/`（SQLite 事务、权限、幂等、文件、身份、迁移） |
+| ECS 后端 | 独立仓 `backend/tests/`（SQLite 事务、权限、幂等、文件、身份、迁移） |
 | 旧 Supabase 数据库 | `supabase/tests/`（migration replay、RLS、拒绝路径） |
 | 旧 Edge Functions | Deno typecheck / 单元 / 契约测试 |
 | Web | `site/`（TypeScript typecheck、Vitest、Playwright） |
@@ -445,7 +445,7 @@ Widget 文案显式读取 App Group 所选语言的资源；时间文本使用 2
 
 基础检查为仓库安全/分层/diff、CI 规则、SwiftFormat 0.64.1 与项目配置、Spotless 8.10.4 / ktlint 1.8.0、TypeScript 类型/客户端契约、Deno 静态检查；全部只读。日常不编译客户端，不启动 XCTest、模拟器、Roborazzi、Playwright、数据库容器或部署。平台 reusable workflows 的布尔输入 `full` 默认为 false；`.github/workflows/full-validation.yml` 只手动按平台或 all（默认）以事件 SHA 调用 full=true，汇总为独立 Full validation result，不加入日常合入门禁，不安排夜间运行。完整验证保留原编译、回归及诊断。iOS 固定 Xcode 27.1 / iOS 17 最低目标，统一 DerivedData 和编译参数，build-for-testing 后 test-without-building，避免重复编译。
 
-ECS 的 **Prepare or publish accepted ECS version** 仅手动执行，核对 main 祖先提交及该精确提交的 `CI result`。staging 完成后端/网站/浏览器完整验证并保存归档后才传输。可由操作者预上传同一 SHA-256 的归档，安装器仍校验归档与文件摘要、迁移数据库和切换 current。production 消费成功 staging 的同一压缩包并保留所有者 Environment 审批。部署按环境串行；失败不自动回退数据库。网站 `/release.json` 与 API `/health` 显示相同环境和源码。
+ECS 在独立后端仓库 main 手动运行 Backend CI，使用 site.commit 固定网站版本。客户端仓库的 delivery 检查覆盖 Android 发布、离线交接与旧客户端依赖检查。预发布校验私有归档，生产复用相同后端、网站提交和 SHA-256 并保留所有者 Environment 审批。详见交付手册。
 
 同域发行代理读取当前环境的内部 API，staging 不回退生产。签名媒体和公开 APK 的授权边界、大小/哈希与 Range 保留；迁移后自动备份和下载恢复已验收。旧 Cloudflare 流程已停用，原版本/数据库仅作受保护保留资源，不能与 ECS 同时接受业务写入。
 

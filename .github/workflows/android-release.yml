@@ -25,13 +25,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Claim authorization and verify accepted APK
-        run: python backend/scripts/android-candidate.py claim --operation "$OPERATION" --output "$RUNNER_TEMP/publication"
+        run: python scripts/android-release/android-candidate.py claim --operation "$OPERATION" --output "$RUNNER_TEMP/publication"
       - name: Publish the same artifact and verify both catalogues
-        run: python backend/scripts/publish-android-release.py --apk "$RELEASE_APK" --manifest "$RELEASE_MANIFEST" --operation "$OPERATION"
+        run: python scripts/android-release/publish-android-release.py --apk "$RELEASE_APK" --manifest "$RELEASE_MANIFEST" --operation "$OPERATION"
       - name: Publication summary
         run: |
           echo "Published and verified approved artifact from $RELEASE_SOURCE_SHA." >> "$GITHUB_STEP_SUMMARY"
           cat "$RELEASE_MANIFEST" >> "$GITHUB_STEP_SUMMARY"
       - name: Report failure
         if: failure()
-        run: python backend/scripts/android-candidate.py fail --operation "$OPERATION"
+        run: python scripts/android-release/android-candidate.py fail --operation "$OPERATION"

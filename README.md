@@ -126,7 +126,7 @@ leafy/
 ├── leafyWidget/            # Widget 扩展
 ├── LeafyShareExtension/    # 系统分享扩展
 ├── android/                # Kotlin / Compose 原生客户端
-├── backend/                # Node API、SQLite migrations、业务测试与迁移工具
+├── scripts/                # 客户端 CI、Android 候选与 ECS 交付工具
 ├── supabase/               # 旧版服务与迁移源，仍保留运行
 ├── site/                   # 官网、运营后台与同域代理处理器
 ├── Config/                 # 可提交的配置模板；本地密钥文件不入库
@@ -175,16 +175,7 @@ npm run dev
 
 ### ECS 后端
 
-`backend/` 提供 `/v1` 业务 API、SQLite 迁移、文件校验、WebSocket 与持久化清理任务。Caddy 提供 HTTPS 和静态网站，管理处理器只经同域代理调用。
-
-```bash
-cd backend
-npm ci
-npm run typecheck
-npm run check:contracts
-npm test
-npm run build
-```
+[MyLeafy-Backend](https://github.com/IsaacHuo/MyLeafy-Backend) 维护 Node API、同域代理、数据库迁移与运维工具。后端仓库的 site.commit 指定本仓网站版本。Android 候选与发布使用 scripts/android-release，ECS 交接使用 scripts/ecs。
 
 运行需要隔离的数据库、对象目录及受保护环境文件；正式部署消费已验收的同一产物，并保留 production 所有者审批。见 [ECS 交付与恢复](docs/operations/ecs-delivery.md)。服务器配置及换机手册在 [Configuration/myleafy-ecs](https://github.com/IsaacHuo/Configuration/tree/main/myleafy-ecs)，密钥和数据备份独立保存。
 

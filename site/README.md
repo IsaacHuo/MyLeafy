@@ -13,7 +13,7 @@ npm run build
 npm run test:e2e
 ```
 
-Vite 用于公开页面和 mock API 界面开发。实际同域服务由 Node 组合 `site/functions/` 中的处理器提供；保留目录名和接口，运行时不依赖 Pages/Worker 服务绑定。私有与公开 staging 见 [ECS 交付](../docs/operations/ecs-delivery.md)。
+Vite 用于公开页面和 mock API 界面开发。实际同域服务由 独立后端 Node 组合 `backend/site-proxy/` 中的处理器提供，运行时不依赖 Pages/Worker 服务绑定。私有与公开 staging 见 [ECS 交付](../docs/operations/ecs-delivery.md)。
 
 ## 服务边界
 
@@ -26,7 +26,9 @@ Vite 用于公开页面和 mock API 界面开发。实际同域服务由 Node �
 
 生产为 `https://myleafy.space`，www 保留路径跳转；支持、隐私和后台分别为 `/support`、`/privacy`、`/admin`。staging 为 `https://staging.myleafy.space`。
 
-使用 **Prepare or publish accepted ECS version**，先完整验收指定提交的 staging，再经所有者批准部署同一压缩包到 production。网站 `/release.json` 与 API `/health` 必须显示同一环境和提交。旧 Cloudflare 工作流已停用，历史 Pages 配置仅作源迁移/恢复记录。
+网站源码提交由独立后端的 site.commit 固定。预发布与正式上线按 [ECS 手册](../docs/operations/ecs-delivery.md) 执行。
+
+
 
 官网展示网站备案 `桂ICP备2024050172号-4` 及 App 备案 `桂ICP备2024050172号-5A`。本轮所有者确认 App/网站正常；没有重新构建或签名移动端。
 

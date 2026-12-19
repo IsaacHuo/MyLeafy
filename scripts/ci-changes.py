@@ -4,7 +4,7 @@ import json
 import os
 import subprocess
 
-PLATFORMS = ('ios', 'android', 'backend', 'site', 'supabase')
+PLATFORMS = ('ios', 'android', 'delivery', 'site', 'supabase')
 
 
 def scope_selection(scope):
@@ -23,15 +23,12 @@ def affected(paths):
         workflow_platform = {
             '.github/workflows/ios-ci.yml': ('ios',),
             '.github/workflows/android-ci.yml': ('android',),
-            '.github/workflows/android-prepare.yml': ('android',),
-            '.github/workflows/android-release.yml': ('android',),
-            '.github/workflows/backend-ci.yml': ('backend',),
+            '.github/workflows/android-prepare.yml': ('android', 'delivery'),
+            '.github/workflows/android-release.yml': ('android', 'delivery'),
+            '.github/workflows/delivery-ci.yml': ('delivery',),
             '.github/workflows/site-ci.yml': ('site',),
             '.github/workflows/supabase-ci.yml': ('supabase',),
-            '.github/workflows/ecs-deploy.yml': ('backend', 'site'),
-            '.github/workflows/cloudflare-staging.yml': ('backend', 'site'),
-            '.github/workflows/cloudflare-production.yml': ('backend', 'site'),
-            '.github/workflows/cloudflare-recovery.yml': ('backend', 'site'),
+            '.github/workflows/ecs-deploy.yml': ('delivery', 'site'),
             '.github/workflows/release.yml': ('ios',),
         }.get(path)
         if workflow_platform is not None:
@@ -43,17 +40,17 @@ def affected(paths):
                             'LeafyShareExtension/', 'LeafyExternalImportShared/', 'Config/', 'leafy.xcodeproj/')):
             result['ios'] = True
         if path.startswith('leafy/'):
-            result['backend'] = True  # backend's contract scan reads Swift sources
+            result['delivery'] = True  # delivery's contract scan reads Swift sources
         if path.startswith('android/'):
             result['android'] = True
-        if path.startswith('backend/'):
-            result.update(backend=True, site=True)
+        if path.startswith(('scripts/ecs/', 'scripts/android-release/', 'backend/')):
+            result['delivery'] = True
         if path.startswith('site/'):
             result['site'] = True
         if path.startswith('site/src/admin/'):
-            result['backend'] = True  # admin action registry is a server contract
+            result['delivery'] = True  # admin action registry is a server contract
         if path.startswith('contracts/'):
-            result.update(ios=True, android=True, backend=True, site=True)
+            result.update(ios=True, android=True, delivery=True, site=True)
         if path.startswith('supabase/'):
             result['supabase'] = True
         if path == 'scripts/check-layer-boundaries.sh':

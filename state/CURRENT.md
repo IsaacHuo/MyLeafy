@@ -6,6 +6,8 @@ Last verified: 2026-10-23 (Android three-tab/parity batch verified on API 36 emu
 
 ## Current Focus
 
+- 独立后端 MyLeafy-Backend 维护 ECS 代码、数据库与同域代理。客户端仓库保留预发布与生产审批、Android 候选和正式发行。当前源码与线上运行版本分开核验，旧的客户端仓库 backend 副本已移除。
+
 - **微信小程序测试登录（2026-12-05，任务分支）**：沿用 ECS 的 Better Auth、SQLite 和共用运营后台。小程序登录仅在 staging 配置后开启，账号进入既有「用户」列表，显示微信绑定状态。域名校验、真实微信会话及真机验收分别记录在小程序仓库的 `PROJECT_STATUS.md`。
 - **微信小程序本科教务适配（2026-12-06，任务分支）**：后端增加 staging 专用验证码和课表读取接口。校园网 Windows 使用个人授权会话通过学校真实登录并取得所选学期课表。北京 ECS 直连复测仍超时，体验版端到端验收待服务端接入。
 

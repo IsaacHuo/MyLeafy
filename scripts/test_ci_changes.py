@@ -12,9 +12,10 @@ class SelectionTests(unittest.TestCase):
         self.assertFalse(any(changes.affected(['docs/operations/delivery.md']).values()))
 
     def test_cross_directory_contracts(self):
-        self.assertTrue(changes.affected(['site/src/admin/registry.ts'])['backend'])
-        self.assertTrue(changes.affected(['leafy/Core/Client.swift'])['backend'])
-        self.assertTrue(changes.affected(['backend/src/admin-router.ts'])['site'])
+        self.assertTrue(changes.affected(['site/src/admin/registry.ts'])['delivery'])
+        self.assertTrue(changes.affected(['leafy/Core/Client.swift'])['delivery'])
+        self.assertTrue(changes.affected(['scripts/android-release/android-candidate.py'])['delivery'])
+        self.assertTrue(changes.affected(['scripts/ecs/prepare.py'])['delivery'])
         self.assertTrue(changes.affected(['contracts/api.json'])['android'])
 
     def test_workflow_changes_validate_all_jobs(self):
@@ -25,8 +26,8 @@ class SelectionTests(unittest.TestCase):
             with self.subTest(platform=name):
                 self.assertEqual(changes.affected([f'.github/workflows/{name}-ci.yml']),
                                  changes.scope_selection(name))
-        self.assertEqual(changes.affected(['.github/workflows/cloudflare-staging.yml']),
-                         dict(ios=False, android=False, backend=True, site=True, supabase=False))
+        self.assertEqual(changes.affected(['.github/workflows/ecs-deploy.yml']),
+                         dict(ios=False, android=False, delivery=True, site=True, supabase=False))
 
     def test_manual_scope_is_explicit_and_rejects_unknown_platforms(self):
         self.assertTrue(all(changes.scope_selection('all').values()))
@@ -39,11 +40,11 @@ class SelectionTests(unittest.TestCase):
         for path in ('.swiftformat', 'scripts/format-swift.sh'):
             with self.subTest(path=path):
                 self.assertEqual(changes.affected([path]), dict(
-                    ios=True, android=False, backend=False, site=False, supabase=False))
+                    ios=True, android=False, delivery=False, site=False, supabase=False))
 
     def test_shared_editor_settings_select_both_clients(self):
         self.assertEqual(changes.affected(['.editorconfig']), dict(
-            ios=True, android=True, backend=False, site=False, supabase=False))
+            ios=True, android=True, delivery=False, site=False, supabase=False))
 
     def test_new_sources_and_gradle_configuration_select_their_platform(self):
         for path, platform in (

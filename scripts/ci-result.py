@@ -2,7 +2,7 @@
 import json
 import os
 
-PLATFORMS = ('ios', 'android', 'backend', 'site', 'supabase')
+PLATFORMS = ('ios', 'android', 'delivery', 'site', 'supabase')
 
 
 def validate(jobs):

@@ -10,6 +10,8 @@
 
 迁移后生产备份 SHA-256 `323e08b85890b75dfba57eb6394832df62cb20fa9f22b40f4af4808d96e6812a` 已下载至 Mac 并恢复校验 71 表、499 对象。本机长期恢复包位于 `~/MyLeafy-Server-Backups/2026-11-02/`，密钥独立保存在受保护位置。可移植配置与换机手册见 [Configuration/myleafy-ecs](https://github.com/IsaacHuo/Configuration/tree/main/myleafy-ecs)。
 
+本文所有 backend/ 路径均相对于独立后端仓库。旧 Cloudflare 工作流已经移除，历史迁移工具仍由后端仓库保留。
+
 ## 目录与配置
 
 - `/opt/myleafy/<environment>/releases/<commit>`：构建产物；`current` 原子链接。
@@ -24,7 +26,7 @@ bootstrap 只安装 Node 24.22.1、Caddy 2.11.7、系统用户和目录；不启
 
 Caddy 的出站 ACME HTTP/2 曾连续等待响应超时；当前 systemd 设置 `GODEBUG=http2client=0`，仅调整出站客户端协议，入站 HTTPS/HTTP2 与证书验证保留。七个证书实际签发并通过公网校验，自动续期使用同一参数。[Go 参数说明](https://pkg.go.dev/net/http)
 
-## 数据操作（仓库根目录）
+## 数据操作（MyLeafy-Backend 仓库根目录）
 
 使用 Node 24。凭据从受保护 env 文件载入；现有 Wrangler OAuth 时可将旧 CLOUDFLARE_API_TOKEN 留空。所有目标目录必须是新目录。
 
@@ -54,7 +56,11 @@ cd /opt/myleafy/staging/current/backend
 
 ## 构建、部署与恢复
 
-新工作流 **Prepare or publish accepted ECS version** 只允许 main 发起，要求指定 SHA 是 main 的祖先，且精确提交最新 `CI result` 成功。staging 完成完整后端/网站/浏览器验证并生成文件摘要清单；production 消费成功 staging 的同一压缩包，不重新构建，要求所有者确认并经过 production Environment 审批。
+1. 在 MyLeafy-Backend 的 main 手动运行 Backend CI。site.commit 必须指向已合入 MyLeafy 主线的网站提交。此运行检查契约、后端、迁移、离线恢复、网站、浏览器及最终归档，归档只保留在私有仓库，保留期 30 天。
+2. 在客户端仓库 main 的干净工作树上，用有两个仓库访问权的 gh 运行 `python3 scripts/ecs/prepare.py RUN_ID`。默认只校验私有工作流来源、归档摘要和文件清单，不连接 ECS。RUN_ID 为上一步手动运行编号。将回显的 commit、site、sha256 留存为交付证据。
+3. 确认本仓 main 的 CI result 成功，且已配置 Workbench 后，用同一命令加 `--stage`。工具在 ECS 的私有目录 /var/tmp/myleafy-verified 预置该归档并启动本仓 **Prepare or publish accepted ECS version**。若上传后调度未确认，先查 Actions 记录再处理。文件缺失时使用同一私有归档重新预置，禁止替换已验收字节。
+4. 核对 staging 的网站、API、监控及教务连接。完成验收后手动选择 production，填写相同 commit、site、sha256，填写本仓成功的 staging_run，勾选 accepted。工作流核对该次验收摘要并等待 production Environment 所有者批准。两个环境消费相同归档，跨仓不传递私有源码或 GitHub 令牌。
+5. 上线前核对服务器安装器差异及备份可恢复性。ECS 上的安装器由所有者维护。已验收的归档保留到回滚窗口结束，然后按摘要核对后清理。
 
 工作流使用独立、仅能访问目标实例的 RAM 身份，配置 `ALIYUN_WORKBENCH_ACCESS_KEY_ID`、`ALIYUN_WORKBENCH_ACCESS_KEY_SECRET`。本机用于初始化的凭据不上传 GitHub。独立 CI 身份可通过 `provision-ci.py --directory PRIVATE_DIRECTORY` 生成权限计划，核对后加 `--apply` 创建并配置 staging/production Secrets；远程执行限定目标 ECS，不创建控制台登录密码。新 AccessKey 首次生效可能短暂延迟，工具只对该明确错误做有限重试，不扩大权限。首次由操作者安装 `/opt/myleafy/install-release.sh`、受保护 env、数据和 Caddy/systemd 配置；备案确认后才建立 `/etc/myleafy/filing-approved`。后续工作流不会创建该标记或修改权威 DNS。
 

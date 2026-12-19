@@ -7,7 +7,7 @@ on:
         description: Platform to validate completely (does not publish)
         type: choice
         default: all
-        options: [all, ios, android, backend, site, supabase]
+        options: [all, ios, android, delivery, site, supabase]
 
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
     outputs:
       ios: ${{ steps.scope.outputs.ios }}
       android: ${{ steps.scope.outputs.android }}
-      backend: ${{ steps.scope.outputs.backend }}
+      delivery: ${{ steps.scope.outputs.delivery }}
       site: ${{ steps.scope.outputs.site }}
       supabase: ${{ steps.scope.outputs.supabase }}
     steps:
@@ -47,12 +47,10 @@ jobs:
     uses: ./.github/workflows/android-ci.yml
     with:
       full: true
-  backend:
+  delivery:
     needs: changes
-    if: needs.changes.outputs.backend == 'true'
-    uses: ./.github/workflows/backend-ci.yml
-    with:
-      full: true
+    if: needs.changes.outputs.delivery == 'true'
+    uses: ./.github/workflows/delivery-ci.yml
   site:
     needs: changes
     if: needs.changes.outputs.site == 'true'
@@ -68,7 +66,7 @@ jobs:
   result:
     name: Full validation result
     if: ${{ always() && !cancelled() }}
-    needs: [changes, safety, ios, android, backend, site, supabase]
+    needs: [changes, safety, ios, android, delivery, site, supabase]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

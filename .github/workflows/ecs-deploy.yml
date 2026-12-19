@@ -7,7 +7,7 @@ on:
         options: [staging, production]
         required: true
       commit:
-        description: Full source SHA with successful CI result
+        description: Backend commit from the verified private CI archive
         type: string
         required: true
       staging_run:
@@ -17,10 +17,14 @@ on:
         description: I have accepted staging and completed filing (production only)
         type: boolean
         default: false
-      preloaded:
-        description: Use the checked archive already uploaded to ECS
-        type: boolean
-        default: false
+      site:
+        description: Pinned website commit
+        type: string
+        required: true
+      sha256:
+        description: Verified preloaded archive SHA-256
+        type: string
+        required: true
 permissions:
   contents: read
   actions: read
@@ -28,101 +32,52 @@ permissions:
 concurrency:
   group: ecs-${{ inputs.environment }}
   cancel-in-progress: false
+env:
+  RELEASE_COMMIT: ${{ inputs.commit }}
+  SITE_COMMIT: ${{ inputs.site }}
+  HASH: ${{ inputs.sha256 }}
+  TARGET: ${{ inputs.environment }}
 jobs:
   review:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    env:
-      RELEASE_COMMIT: ${{ inputs.commit }}
-      TARGET: ${{ inputs.environment }}
-      STAGING_RUN: ${{ inputs.staging_run }}
-      ACCEPTED: ${{ inputs.accepted }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ inputs.commit }}
-      - name: Verify exact source and acceptance
+      - name: Require checked deployment code and a known site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACCEPTED: ${{ inputs.accepted }}
+          STAGING_RUN: ${{ inputs.staging_run }}
         run: |
           [[ "$TARGET" == staging || "$TARGET" == production ]]
-          [[ "$RELEASE_COMMIT" =~ ^[a-f0-9]{40}$ ]]
-          git merge-base --is-ancestor "$RELEASE_COMMIT" origin/main
-          gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_COMMIT/check-runs?per_page=100" --jq '[.check_runs[] | select(.name == "CI result" and .app.slug == "github-actions")] | sort_by(.started_at) | last | .conclusion == "success"' | grep -qx true
+          [[ "$RELEASE_COMMIT" =~ ^[a-f0-9]{40}$ && "$SITE_COMMIT" =~ ^[a-f0-9]{40}$ && "$HASH" =~ ^[a-f0-9]{64}$ ]]
+          git merge-base --is-ancestor "$SITE_COMMIT" origin/main
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" --jq '[.check_runs[] | select(.name == "CI result" and .app.slug == "github-actions")] | sort_by(.started_at) | last | .conclusion == "success"' | grep -qx true
           if [[ "$TARGET" == production ]]; then
             [[ "$ACCEPTED" == true && "$STAGING_RUN" =~ ^[0-9]+$ ]]
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$STAGING_RUN" --jq '.path == ".github/workflows/ecs-deploy.yml" and .head_branch == "main" and .conclusion == "success"' | grep -qx true
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$STAGING_RUN" --jq '.path == ".github/workflows/ecs-deploy.yml" and .head_branch == "main" and .event == "workflow_dispatch" and .conclusion == "success"' | grep -qx true
           fi
       - uses: actions/download-artifact@v4
         if: inputs.environment == 'production'
         with:
-          name: ecs-deployment-${{ inputs.commit }}
+          name: ecs-deployment-${{ inputs.sha256 }}
           path: acceptance
           run-id: ${{ inputs.staging_run }}
           github-token: ${{ github.token }}
       - if: inputs.environment == 'production'
-        run: jq -e --arg sha '${{ inputs.commit }}' '.environment == "staging" and .commit == $sha and .success == true' acceptance/deployment.json
-  package:
-    needs: review
-    if: inputs.environment == 'staging'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.commit }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24.22.1
-          cache: npm
-          cache-dependency-path: |
-            backend/package-lock.json
-            site/package-lock.json
-      - name: Validate and package staging source
         run: |
-          npm --prefix backend ci
-          npm --prefix site ci
-          npm --prefix backend run typecheck
-          npm --prefix backend run check:contracts
-          npm --prefix backend test
-          npm --prefix backend run test:migration
-          python3 -m pip install -r backend/scripts/ecs/requirements.txt
-          python3 -m unittest discover -s backend/tests -p 'test_ecs_*.py'
-          npm --prefix backend run build
-          npm --prefix site test
-          npm --prefix site run build
-          cd site
-          npx playwright install --with-deps chromium webkit
-          npm run test:e2e
-          cd ..
-          node backend/scripts/ecs/package.mjs package-output
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ecs-package-${{ inputs.commit }}
-          path: package-output/myleafy-*.tar.gz*
-          if-no-files-found: error
-          retention-days: 30
+          jq -e '.environment=="staging" and .success==true and .commit==env.RELEASE_COMMIT and .siteCommit==env.SITE_COMMIT and .sha256==env.HASH' acceptance/deployment.json
   publish:
-    needs: [review, package]
-    if: ${{ !cancelled() && needs.review.result == 'success' && (needs.package.result == 'success' || (inputs.environment == 'production' && needs.package.result == 'skipped')) }}
+    needs: review
     runs-on: ubuntu-24.04
     environment: ${{ inputs.environment }}
     timeout-minutes: 45
     env:
-      RELEASE_COMMIT: ${{ inputs.commit }}
-      TARGET: ${{ inputs.environment }}
-      PRELOADED: ${{ inputs.preloaded }}
       ECS_INSTANCE: i-2ze251tg6q9u5s25jkq4
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.commit }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: ecs-package-${{ inputs.commit }}
-          path: package-output
-          run-id: ${{ inputs.environment == 'staging' && github.run_id || inputs.staging_run }}
-          github-token: ${{ github.token }}
       - name: Configure dedicated Workbench credentials
         env:
           WORKBENCH_ACCESS_KEY_ID: ${{ secrets.ALIYUN_WORKBENCH_ACCESS_KEY_ID }}
@@ -140,34 +95,25 @@ jobs:
           fd=os.open(f,os.O_CREAT|os.O_WRONLY|os.O_TRUNC,0o600)
           with os.fdopen(fd,'w') as out:json.dump({'current':'ci','profiles':{'ci':{'mode':'AK','access_key_id':os.environ['WORKBENCH_ACCESS_KEY_ID'],'access_key_secret':os.environ['WORKBENCH_ACCESS_KEY_SECRET']}}},out)
           PY
-      - name: Deploy immutable package
+      - name: Verify the preloaded archive and install the approved bytes
         run: |
-          archive="package-output/myleafy-${RELEASE_COMMIT}.tar.gz"
-          hash=$(cat "$archive.sha256")
-          [[ "$hash" =~ ^[a-f0-9]{64}$ ]]
-          if [[ "$PRELOADED" == true ]]; then
-            remote="/var/tmp/myleafy-${hash}.tar.gz"
-            echo "Expected preloaded archive: $remote"
-            python3 backend/scripts/ecs/workbench-safe.py exec -i "$ECS_INSTANCE" -r cn-beijing -c "test -n \"\$(find '$remote' -maxdepth 0 -type f -uid 0 ! -perm /022 -print)\"" -o json
-          else
-            remote="/var/tmp/myleafy-${GITHUB_RUN_ID}.tar.gz"
-            python3 backend/scripts/ecs/workbench-safe.py exec -i "$ECS_INSTANCE" -r cn-beijing -c "test ! -e '$remote'" -o json
-            python3 backend/scripts/ecs/workbench-safe.py upload "$archive" "$remote" -i "$ECS_INSTANCE" -r cn-beijing
-          fi
-          # Bootstrap and protected per-environment configuration are owner-operated.
-          python3 backend/scripts/ecs/workbench-safe.py exec -i "$ECS_INSTANCE" -r cn-beijing --timeout 600 -c "MYLEAFY_PRODUCTION_ACCEPTED='$RELEASE_COMMIT' bash /opt/myleafy/install-release.sh '$TARGET' '$RELEASE_COMMIT' '$remote' '$hash'" -o json
+          remote="/var/tmp/myleafy-verified/$HASH.tar.gz"
+          remote_exec() {
+            python3 scripts/ecs/workbench-safe.py exec -i "$ECS_INSTANCE" -r cn-beijing --timeout 600 -c "$1" -o json
+          }
+          remote_exec "test -n \"\$(find '$remote' -maxdepth 0 -type f -uid 0 ! -perm /022 -print)\" && echo '$HASH  $remote' | sha256sum -c - >/dev/null && tar -xOf '$remote' ./release-manifest.json | python3 -c 'import json,sys; m=json.load(sys.stdin); sys.exit((m.get(\"commit\"),m.get(\"siteCommit\")) != (\"$RELEASE_COMMIT\",\"$SITE_COMMIT\"))'"
+          remote_exec "MYLEAFY_PRODUCTION_ACCEPTED='$RELEASE_COMMIT' bash /opt/myleafy/install-release.sh '$TARGET' '$RELEASE_COMMIT' '$remote' '$HASH'"
           if [[ "$TARGET" == staging ]]; then
-            python3 backend/scripts/ecs/workbench-safe.py exec -i "$ECS_INSTANCE" -r cn-beijing --timeout 120 -c "cd /opt/myleafy/staging/current/backend && /usr/local/bin/node --env-file=/etc/myleafy/staging.env scripts/staging-smoke.mjs" -o json
+            remote_exec "cd /opt/myleafy/staging/current/backend && /usr/local/bin/node --env-file=/etc/myleafy/staging.env scripts/staging-smoke.mjs"
           fi
           mkdir -p deployment-report
-          python3 backend/scripts/ecs/workbench-safe.py exec -i "$ECS_INSTANCE" -r cn-beijing -c "cat '/opt/myleafy/$TARGET/deployment.json'" -o json |
-            jq -e --arg target "$TARGET" --arg sha "$RELEASE_COMMIT" '.output | fromjson | select(.environment == $target and .commit == $sha and .success == true)' > deployment-report/deployment.json
+          remote_exec "cat '/opt/myleafy/$TARGET/deployment.json'" |
+            jq -e '.output | fromjson | select(.environment==env.TARGET and .commit==env.RELEASE_COMMIT and .success==true) | {environment,commit,success,siteCommit:env.SITE_COMMIT,sha256:env.HASH}' > deployment-report/deployment.json
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: ecs-deployment-${{ inputs.commit }}
+          name: ecs-deployment-${{ inputs.sha256 }}
           path: deployment-report/
-          if-no-files-found: ignore
+          if-no-files-found: error
       - name: Remove temporary credentials
         if: always()
         run: python3 -c 'from pathlib import Path; (Path.home()/".workbench/config.json").unlink(missing_ok=True)'
