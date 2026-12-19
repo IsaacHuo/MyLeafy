@@ -116,7 +116,7 @@ enum SchoolDataSyncService {
             let document = try await networkManager.fetchTimetable()
             try scope.check()
             progressReporter?(.begin(.processingTimetable))
-            let records = try await TimetableRefreshUseCase.parseRecords(html: document.html)
+            let records = try await document.parsedRecords()
             try scope.check()
             progressReporter?(.begin(.savingTimetable))
             let persisted = try await persistTimetable(

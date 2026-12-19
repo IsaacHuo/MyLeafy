@@ -310,10 +310,13 @@ struct LoginView: View {
             }
             .pickerStyle(.segmented)
 
-            Text(L10n.text(selectedPortal.loginHint, language: leafyLanguage))
-                .microCaption()
-                .foregroundStyle(AppTheme.secondaryText)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(L10n.text(
+                sessionKey.hasPrefix("myleafy:") ? "通过 MyLeafy 服务器验证学校账号，服务器不会保存本次登录密码。" : selectedPortal.loginHint,
+                language: leafyLanguage
+            ))
+            .microCaption()
+            .foregroundStyle(AppTheme.secondaryText)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Text(L10n.text("当前支持本科生和研究生账号登录，老师账号暂不支持。", language: leafyLanguage))
                 .microCaption()
@@ -749,7 +752,12 @@ struct LoginView: View {
         captchaLoadMessage = nil
 
         do {
-            let result = try await schoolNetworkManager.fetchCaptcha(for: portal)
+            let result: (key: String, image: UIImage)
+            if let challenge = try await schoolNetworkManager.remoteChallenge(for: portal) {
+                result = (challenge.key, challenge.image)
+            } else {
+                result = try await schoolNetworkManager.fetchCaptcha(for: portal)
+            }
             guard !Task.isCancelled, captchaRequestID == requestID, selectedPortal == portal,
                   selectedCampusID == campus else {
                 return
@@ -772,7 +780,9 @@ struct LoginView: View {
                 return
             }
 
-            if case SchoolNetworkError.loginUnavailable(let message) = error {
+            if let failure = error as? MyLeafyBackendError {
+                captchaLoadMessage = failure.localizedDescription
+            } else if case SchoolNetworkError.loginUnavailable(let message) = error {
                 captchaLoadMessage = L10n.text(message, language: leafyLanguage)
             } else {
                 captchaLoadMessage = portal == .graduate
@@ -860,6 +870,14 @@ struct LoginView: View {
                 alertMessage = loginErrorMessage(for: error)
                 showAlert = true
                 captchaCode = ""
+                if sessionKey.hasPrefix("myleafy:") {
+                    // A submitted challenge is single-use. Never resubmit login credentials on another route.
+                    sessionKey = ""
+                    captchaImage = nil
+                    if (error as? MyLeafyBackendError)?.code != "school_account_locked" {
+                        startCaptchaLoad()
+                    }
+                }
             }
         }
     }
@@ -959,7 +977,7 @@ struct LoginView: View {
     }
 
     private func loginErrorMessage(for error: Error) -> String {
-        if error is SchoolNetworkError || error is CustomCampusAuthError {
+        if error is SchoolNetworkError || error is CustomCampusAuthError || error is MyLeafyBackendError {
             return L10n.text(error.localizedDescription, language: leafyLanguage)
         }
 

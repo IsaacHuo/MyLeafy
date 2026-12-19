@@ -1,0 +1,158 @@
+import Foundation
+import UIKit
+
+nonisolated enum NativeTimetableClient {
+    static let path = "/v1/academics/native/timetable"
+
+    struct Input: Encodable, Sendable {
+        let operation: String
+        let portal: String
+        var account: String?
+        var challengeId: String?
+        var password: String?
+        var captcha: String?
+    }
+
+    struct Challenge: Decodable, Sendable {
+        let challengeId: String
+        let image: Data
+        let publicKey: String?
+        var key: String { "myleafy:" + challengeId }
+    }
+
+    struct Verified: Decodable, Sendable {
+        let portal: String
+        let account: String
+        let displayName: String
+    }
+
+    struct Timetable: Decodable, Sendable {
+        struct Snapshot: Decodable, Sendable {
+            let semesterId: String
+            let result: String?
+            let courses: [ParsedCourseRecord]?
+            let document: String?
+        }
+
+        let account: String
+        let portal: String
+        let snapshot: Snapshot
+
+        func checkedDocument(account expected: String,
+                             portal expectedPortal: SchoolPortal) throws -> FetchedTimetableDocument {
+            let failure = SchoolNetworkError.timetableDataUnavailable("无法确认课表身份或学期，已保留原课表。")
+            guard account == expected.uppercased(), portal == expectedPortal.rawValue else { throw failure }
+            let semester = snapshot.semesterId
+            switch expectedPortal {
+            case .undergraduate:
+                guard semester.range(of: #"^\d{4}-\d{4}-[12]$"#, options: .regularExpression) != nil,
+                      snapshot.result == "records", let records = snapshot.courses, !records.isEmpty,
+                      records.allSatisfy({ course in
+                          !course.courseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                              (1 ... 7).contains(course.dayOfWeek) && !course.weeks.isEmpty &&
+                              course.weeks.allSatisfy { (1 ... 53).contains($0) } && !course.duration.isEmpty &&
+                              course.duration.allSatisfy { (1 ... 24).contains($0) }
+                      }) else { throw failure }
+                return FetchedTimetableDocument(html: "", sourceSemesterID: semester, records: records)
+            case .graduate:
+                guard semester.range(of: #"^[A-Za-z0-9_-]{1,32}$"#, options: .regularExpression) != nil,
+                      let document = snapshot.document, document.hasPrefix("{") else { throw failure }
+                return FetchedTimetableDocument(html: document, sourceSemesterID: semester)
+            }
+        }
+    }
+
+    static func canUseDirectConnection(_ error: Error) -> Bool {
+        if let failure = error as? MyLeafyBackendError {
+            return ["school_bridge_offline", "school_portal_disabled"].contains(failure.code)
+                || (failure.status == 404 && failure.code == "not_found")
+        }
+        guard let urlError = error as? URLError else { return false }
+        return [.cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .notConnectedToInternet,
+                .networkConnectionLost, .timedOut].contains(urlError.code)
+    }
+
+    static func request<T: Decodable & Sendable>(_ input: Input) async throws -> T {
+        let client = try MyLeafyBackendEnvironment.client()
+        try await client.establishSession()
+        do {
+            return try await client.request(path, body: input)
+        } catch let error as MyLeafyBackendError
+            where error.code == "unauthenticated" && input.operation == "challenge" {
+            try await client.establishSession()
+            return try await client.request(path, body: input)
+        }
+    }
+}
+
+extension SchoolNetworkManager {
+    func remoteChallenge(for portal: SchoolPortal) async throws -> SchoolCaptchaChallenge? {
+        guard !ReviewDemoMode.isEnabled, !AppRuntimeEnvironment.isRunningUnitTests else { return nil }
+        let scope = CampusOperationScope()
+        do {
+            let result: NativeTimetableClient.Challenge = try await NativeTimetableClient.request(
+                .init(operation: "challenge", portal: portal.rawValue)
+            )
+            try scope.check()
+            guard UUID(uuidString: result.challengeId) != nil, let image = UIImage(data: result.image),
+                  portal != .graduate || result.publicKey?.isEmpty == false else {
+                throw SchoolNetworkError.loginUnavailable("无法读取教务验证信息，请刷新。")
+            }
+            pendingRemoteLogin = (portal, result)
+            return SchoolCaptchaChallenge(portal: portal, key: result.key, image: image, credential: nil)
+        } catch where NativeTimetableClient.canUseDirectConnection(error) {
+            try scope.check()
+            return nil
+        }
+    }
+
+    func submitRemoteLogin(account: String, password: String, captcha: String, key: String,
+                           portal: SchoolPortal) async throws -> Bool {
+        guard let pending = pendingRemoteLogin, pending.portal == portal, pending.challenge.key == key else {
+            throw SchoolNetworkError.loginUnavailable("验证信息已过期，请刷新验证码。")
+        }
+        pendingRemoteLogin = nil
+        let scope = CampusOperationScope()
+        let trimmed = account.trimmingCharacters(in: .whitespacesAndNewlines)
+        let submitted = portal == .graduate
+            ? try encryptGraduatePassword(password, publicKeyPEM: pending.challenge.publicKey ?? "")
+            : password
+        let result: NativeTimetableClient.Verified = try await NativeTimetableClient.request(
+            .init(operation: "verify", portal: portal.rawValue, account: trimmed,
+                  challengeId: pending.challenge.challengeId, password: submitted, captcha: captcha)
+        )
+        try scope.check()
+        guard result.account == trimmed.uppercased(), result.portal == portal.rawValue else {
+            throw SchoolNetworkError.loginFailed("返回的教务身份不一致，请重新登录。")
+        }
+        if currentPortal != portal || authenticatedEduID?.uppercased() != result.account {
+            clearPersistedCookies()
+            lastLandingURLString = nil
+        }
+        currentPortal = portal
+        persistAuthenticatedIdentity(eduID: result.account, displayName: result.displayName)
+        isLoggedIn = true
+        return true
+    }
+
+    func remoteTimetable() async throws -> FetchedTimetableDocument? {
+        guard !AppRuntimeEnvironment.isRunningUnitTests, ActiveCampusContext.descriptor.id == .bjfu,
+              let account = authenticatedEduID, !account.isEmpty else { return nil }
+        let scope = CampusOperationScope()
+        let portal = currentPortal
+        do {
+            let result: NativeTimetableClient.Timetable = try await NativeTimetableClient.request(
+                .init(operation: "refresh", portal: portal.rawValue, account: account)
+            )
+            try scope.check()
+            return try result.checkedDocument(account: account, portal: portal)
+        } catch where NativeTimetableClient.canUseDirectConnection(error) {
+            try scope.check()
+            return nil
+        } catch let failure as MyLeafyBackendError
+            where ["school_verification_required", "unauthenticated"].contains(failure.code) {
+            try scope.check()
+            throw SchoolNetworkError.sessionExpired
+        }
+    }
+}

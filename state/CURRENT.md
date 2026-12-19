@@ -6,6 +6,8 @@ Last verified: 2026-10-23 (Android three-tab/parity batch verified on API 36 emu
 
 ## Current Focus
 
+- iOS 北林本科与研究生已接入交互式校外登录、应用身份关联和课表刷新。后端独立开关默认关闭，正式启用前须在两套系统分别确认真实学校响应、网络故障和课表学期。新入口不启用密码托管或无人值守续登。
+
 - 独立后端 MyLeafy-Backend 维护 ECS 代码、数据库与同域代理。客户端仓库保留预发布与生产审批、Android 候选和正式发行。当前源码与线上运行版本分开核验，旧的客户端仓库 backend 副本已移除。
 
 - **微信小程序测试登录（2026-12-05，任务分支）**：沿用 ECS 的 Better Auth、SQLite 和共用运营后台。小程序登录仅在 staging 配置后开启，账号进入既有「用户」列表，显示微信绑定状态。域名校验、真实微信会话及真机验收分别记录在小程序仓库的 `PROJECT_STATUS.md`。

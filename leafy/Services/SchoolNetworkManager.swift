@@ -122,6 +122,7 @@ final class SchoolNetworkManager: ObservableObject {
     var sessionGeneration: UInt64 = 0
     var session: URLSession = makeSession()
     var authenticationOperationID: UUID?
+    var pendingRemoteLogin: (portal: SchoolPortal, challenge: NativeTimetableClient.Challenge)?
     private let requestLoader: (@MainActor (URLRequest) async throws -> (Data, URLResponse))?
     let credentialSaver: @MainActor (String, String, CampusID, SchoolPortal) -> Bool
 

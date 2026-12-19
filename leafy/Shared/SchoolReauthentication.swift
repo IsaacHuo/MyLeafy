@@ -227,6 +227,17 @@ private struct SchoolReauthenticationModifier: ViewModifier {
         progressController.begin(operationKind)
         let service = SchoolAuthenticationService(client: networkManager)
         do {
+            let context = activeRequest.context
+            if context == .timetable(portal: context.portal),
+               let challenge = try await networkManager.remoteChallenge(for: context.portal) {
+                try Task.checkCancellation()
+                request = nil
+                progressController.clear()
+                manualPresentation = SchoolManualReauthenticationPresentation(
+                    context: context, challenge: challenge, initialMessage: nil
+                )
+                return
+            }
             let result = try await service.recover(
                 portal: activeRequest.context.portal,
                 allowsAutomaticAttempt: activeRequest.allowsAutomaticAttempt,
@@ -344,6 +355,10 @@ private struct SchoolReauthenticationSheet: View {
                         credentialFields
                     }
 
+                    if challenge?.key.hasPrefix("myleafy:") == true {
+                        Text(L10n.text("通过 MyLeafy 服务器验证学校账号，服务器不会保存本次登录密码。", language: leafyLanguage))
+                            .font(.footnote)
+                    }
                     captchaField
 
                     if !showsCredentialFields {
@@ -526,8 +541,15 @@ private struct SchoolReauthenticationSheet: View {
         defer { isCaptchaLoading = false }
 
         do {
-            let loaded = try await SchoolAuthenticationService(client: networkManager)
-                .fetchManualChallenge(portal: presentation.context.portal)
+            let loaded: SchoolCaptchaChallenge
+            let context = presentation.context
+            if context == .timetable(portal: context.portal),
+               let remote = try await networkManager.remoteChallenge(for: context.portal) {
+                loaded = remote
+            } else {
+                loaded = try await SchoolAuthenticationService(client: networkManager)
+                    .fetchManualChallenge(portal: context.portal)
+            }
             try Task.checkCancellation()
             challenge = loaded
             captchaCode = ""

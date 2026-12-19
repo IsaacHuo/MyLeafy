@@ -149,6 +149,17 @@ extension SchoolNetworkManager {
 
         let operationID = try beginAuthenticationOperation()
         defer { finishAuthenticationOperation(operationID) }
+        if key.hasPrefix("myleafy:") {
+            let verified = try await submitRemoteLogin(
+                account: account,
+                password: password,
+                captcha: captcha,
+                key: key,
+                portal: portal
+            )
+            if verified { _ = credentialSaver(account, password, campusDescriptor.id, portal) }
+            return verified
+        }
         let didLogin: Bool
         switch portal {
         case .undergraduate:

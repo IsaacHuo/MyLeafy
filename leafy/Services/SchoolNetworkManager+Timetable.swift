@@ -5,6 +5,13 @@ nonisolated struct FetchedTimetableDocument: Sendable {
     let html: String
     /// Source metadata only; never used to gate import or choose dates.
     let sourceSemesterID: String
+    var records: [ParsedCourseRecord]?
+
+    func parsedRecords() async throws -> [ParsedCourseRecord] {
+        try Task.checkCancellation()
+        if let records { return records }
+        return try await TimetableRefreshUseCase.parseRecords(html: html)
+    }
 }
 
 extension SchoolNetworkManager {
@@ -341,6 +348,7 @@ extension SchoolNetworkManager {
     func fetchTimetable() async throws -> FetchedTimetableDocument {
         let scope = CampusOperationScope()
         if ReviewDemoMode.isEnabled { throw SchoolNetworkError.featureUnavailable("演示模式使用本地课表样例，不连接学校教务系统。") }
+        if let remote = try await remoteTimetable() { return remote }
         if currentPortal == .graduate { return try await fetchGraduateTimetable() }
         TimetableParsingDiagnostics.stage("fetch-default", semester: "")
         let initial = try await fetchDefaultTimetable()

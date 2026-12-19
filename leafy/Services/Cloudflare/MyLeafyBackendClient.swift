@@ -351,12 +351,13 @@ actor MyLeafyBackendClient {
               !authenticated || token == currentSession?.token else { throw CancellationError() }
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200 ..< 300).contains(response.statusCode) else {
-            if authenticated && response.statusCode == 401 && request
+            let failure = try? JSONDecoder().decode(Failure.self, from: data)
+            let schoolFailure = (failure?.errorEnvelope?.code ?? failure?.code)?.hasPrefix("school_") == true
+            if authenticated && !schoolFailure && response.statusCode == 401 && request
                 .value(forHTTPHeaderField: "Authorization") == currentSession.map({ "Bearer \($0.token)" }) {
                 try storage.remove()
                 currentSession = nil
             }
-            let failure = try? JSONDecoder().decode(Failure.self, from: data)
             throw MyLeafyBackendError(
                 status: response.statusCode,
                 code: failure?.errorEnvelope?.code ?? failure?.code ?? "http_\(response.statusCode)",

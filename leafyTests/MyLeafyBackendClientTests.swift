@@ -35,6 +35,20 @@ final class MyLeafyBackendClientTests: XCTestCase {
         XCTAssertNotNil(try store.load())
     }
 
+    func testSchoolRejectionKeepsAppSessionButExpiredAppSessionClearsIt() async throws {
+        let (client, store) = try fixture()
+        try await client.anonymousSession()
+        for code in ["school_credentials_invalid", "school_captcha_invalid", "unauthenticated"] {
+            do {
+                let _: BackendEcho = try await client.get("/v1/" + code)
+                XCTFail("Expected a rejection")
+            } catch let error as MyLeafyBackendError {
+                XCTAssertEqual(error.code, code)
+            }
+            XCTAssertEqual(try store.load() == nil, code == "unauthenticated")
+        }
+    }
+
     private func fixture() throws -> (MyLeafyBackendClient, BackendTestSessionStore) {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [BackendTestURLProtocol.self]
@@ -72,6 +86,9 @@ private nonisolated final class BackendTestURLProtocol: URLProtocol, @unchecked 
                 "token": "unsigned-token-must-not-be-used",
                 "user": ["id": "BA74D3B9-C806-4FCA-8BFC-1E5B60DD8D10", "isAnonymous": true]
             ]
+        case "/v1/school_credentials_invalid", "/v1/school_captcha_invalid", "/v1/unauthenticated":
+            status = 401
+            payload = ["errorEnvelope": ["code": request.url!.lastPathComponent, "message": "测试错误"]]
         case "/v1/maintenance":
             status = 503
             headers["X-Request-ID"] = "request-for-test"

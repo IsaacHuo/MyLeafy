@@ -283,6 +283,7 @@ extension SchoolNetworkManager {
     }
 
     func cancelInFlightRequests() {
+        pendingRemoteLogin = nil
         authenticationOperationID = nil
         sessionGeneration &+= 1
         session.invalidateAndCancel()

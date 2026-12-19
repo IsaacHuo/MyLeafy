@@ -2314,7 +2314,7 @@ struct TimetableView: View {
 
             do {
                 progressReporter?(.begin(.processingTimetable))
-                parsedCourseRecords = try await TimetableRefreshUseCase.parseRecords(html: document.html)
+                parsedCourseRecords = try await document.parsedRecords()
             } catch {
                 let debugSummary = persistParserDebugHTML(document.html)
                 throw NSError(
