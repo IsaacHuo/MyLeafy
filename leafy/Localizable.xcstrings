@@ -4597,12 +4597,12 @@
         }
       }
     },
-    "先安装 EasyConnect，使用学校账号连接北林 VPN。连接成功后返回 MyLeafy，可使用需要校园网的教务功能。" : {
+    "查询成绩、排名、考试安排、教学计划、培养方案或空教室，仍需连接校园网。在校外，可用 EasyConnect 连接北林 VPN 后再试。" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "First, install EasyConnect and use your school account to connect to Beilin VPN. After a successful connection, return to MyLeafy to use the academic affairs functions required by the campus network."
+            "value" : "Grades, rankings, exams, teaching plans, program requirements, and available classrooms still require campus access. Off campus, connect to the BJFU VPN using EasyConnect."
           }
         }
       }
@@ -7834,12 +7834,12 @@
         }
       }
     },
-    "如果重新登录页暂时无法加载验证码，请先确认校园网或北林 VPN 已连接，再点击验证码区域重试。" : {
+    "如果课表已更新，但其他项目同步失败，请连接校园网或北林 VPN 后再同步。无需清除缓存。" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "If the verification code cannot be loaded on the re-login page, please first confirm that the campus network or Beilin VPN is connected, then click the verification code area to try again."
+            "value" : "If your timetable updated but other items failed to sync, connect to the campus network or BJFU VPN and try again. You do not need to clear the cache."
           }
         }
       }
@@ -14794,6 +14794,26 @@
         }
       }
     },
+    "本科生校外登录与课表" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off-campus access for undergraduates"
+          }
+        }
+      }
+    },
+    "使用手机流量或普通 Wi-Fi 时，本科生可通过 MyLeafy 服务器登录和刷新课表。登录过期时，请按提示完成验证。研究生目前仍需连接校园网或北林 VPN。" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undergraduates can sign in and refresh their timetable through MyLeafy over cellular data or regular Wi-Fi. If your session expires, follow the verification prompt. Graduate students still need the campus network or BJFU VPN."
+          }
+        }
+      }
+    },
     "校园网连接说明" : {
       "localizations" : {
         "en-US" : {
@@ -19913,12 +19933,12 @@
         }
       }
     },
-    "课表、成绩等教务信息需要通过校园网获取。连接校园网后返回 MyLeafy，可登录教务并同步课表、成绩和考试安排，或查询空闲教室。" : {
+    "连接 bjfu-wifi 后，如果手机能访问教务系统，MyLeafy 会优先直连学校登录和刷新课表。" : {
       "localizations" : {
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Timetable, grades, and other academic information need to be accessed through the campus network. After connecting to the campus network, return to MyLeafy to log in to the academic system and sync timetable, grades, and exam schedules, or check for available classrooms."
+            "value" : "When the academic portal is reachable on bjfu-wifi, MyLeafy connects directly to the university for sign-in and timetable updates."
           }
         }
       }

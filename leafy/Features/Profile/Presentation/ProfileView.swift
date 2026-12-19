@@ -2254,16 +2254,23 @@ private struct CampusNetworkConnectionGuideView: View {
                 Label("连接 bjfu-wifi", systemImage: "wifi")
                     .leafyHeadline()
 
-                Text("课表、成绩等教务信息需要通过校园网获取。连接校园网后返回 MyLeafy，可登录教务并同步课表、成绩和考试安排，或查询空闲教室。")
+                Text("连接 bjfu-wifi 后，如果手机能访问教务系统，MyLeafy 会优先直连学校登录和刷新课表。")
                     .leafyBody()
                     .foregroundStyle(AppTheme.secondaryText)
             }
 
             Section("在校外") {
+                Label("本科生校外登录与课表", systemImage: "calendar")
+                    .leafyHeadline()
+
+                Text("使用手机流量或普通 Wi-Fi 时，本科生可通过 MyLeafy 服务器登录和刷新课表。登录过期时，请按提示完成验证。研究生目前仍需连接校园网或北林 VPN。")
+                    .leafyBody()
+                    .foregroundStyle(AppTheme.secondaryText)
+
                 Label("通过北林 VPN 连接", systemImage: "network.badge.shield.half.filled")
                     .leafyHeadline()
 
-                Text("先安装 EasyConnect，使用学校账号连接北林 VPN。连接成功后返回 MyLeafy，可使用需要校园网的教务功能。")
+                Text("查询成绩、排名、考试安排、教学计划、培养方案或空教室，仍需连接校园网。在校外，可用 EasyConnect 连接北林 VPN 后再试。")
                     .leafyBody()
                     .foregroundStyle(AppTheme.secondaryText)
 
@@ -2281,7 +2288,7 @@ private struct CampusNetworkConnectionGuideView: View {
             }
 
             Section {
-                Text("如果重新登录页暂时无法加载验证码，请先确认校园网或北林 VPN 已连接，再点击验证码区域重试。")
+                Text("如果课表已更新，但其他项目同步失败，请连接校园网或北林 VPN 后再同步。无需清除缓存。")
                     .leafyBody()
                     .foregroundStyle(AppTheme.secondaryText)
             }
