@@ -1,0 +1,28 @@
+{
+  "fill": {
+    "solid": "extended-srgb:1.00000,0.97647,0.92941,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "AppIconChristmas.svg",
+          "name": "Leaf"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.18
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.12
+      },
+      "name": "Leaf"
+    }
+  ],
+  "supported-platforms": {
+    "circles": [],
+    "squares": "shared"
+  }
+}

@@ -123,6 +123,10 @@ struct ToolEntryCard: View {
         Button(action: action) {
             HStack(spacing: 14) {
                 LeafyIconBadge(systemName: icon)
+                    .overlay(alignment: .topTrailing) {
+                        LeafyFestivalEmblem(size: 16)
+                            .offset(x: 5, y: -5)
+                    }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.text(title, language: leafyLanguage))

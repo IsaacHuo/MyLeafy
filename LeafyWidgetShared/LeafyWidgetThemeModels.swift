@@ -32,7 +32,7 @@ nonisolated enum LeafyThemeColorPreferenceRaw: String, CaseIterable, Sendable {
     }
 }
 
-nonisolated enum LeafyAppIconAppearancePreference: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum LeafyAppIconAppearancePreference: String, Codable, CaseIterable, Identifiable, Sendable {
     case green
     case tiffanyBlue
     case candyPink
@@ -96,6 +96,8 @@ nonisolated enum LeafyAppIconAppearancePreference: String, CaseIterable, Identif
 nonisolated struct LeafyWidgetThemeSnapshot: Codable, Hashable, Sendable {
     var preferenceRaw: String
     var customColorHex: String
+    var festival: Festival? = nil
+    var decorations: Bool? = nil
 
     static let fallback = LeafyWidgetThemeSnapshot(
         preferenceRaw: LeafyThemeColorPreferenceRaw.green.rawValue,
@@ -240,8 +242,13 @@ nonisolated enum LeafyWidgetThemeStore {
         )
     }
 
-    static func save(preferenceRaw: String, customHex: String) {
-        let snapshot = LeafyWidgetThemeSnapshot(preferenceRaw: preferenceRaw, customColorHex: customHex)
+    static func save(preferenceRaw: String, customHex: String, festival: Festival? = nil, decorations: Bool? = nil) {
+        let snapshot = LeafyWidgetThemeSnapshot(
+            preferenceRaw: preferenceRaw,
+            customColorHex: customHex,
+            festival: festival,
+            decorations: decorations
+        )
         appGroupDefaults.set(snapshot.preferenceRaw, forKey: LeafyWidgetConstants.themePreferenceKey)
         appGroupDefaults.set(snapshot.customColorHex, forKey: LeafyWidgetConstants.themeCustomColorHexKey)
 

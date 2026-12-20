@@ -188,14 +188,14 @@ enum TimetableBackgroundStore {
         blue: 211.0 / 255.0
     )
 
-    static func importImageData(_ data: Data) async throws -> TimetableBackgroundImportResult {
+    static func importImageData(_ data: Data, festival: Bool = false) async throws -> TimetableBackgroundImportResult {
         try Task.checkCancellation()
         let directory = directoryURL
         let task = Task.detached(priority: .userInitiated) {
             try Task.checkCancellation()
             let processed = try TimetableBackgroundImageProcessor.process(data)
             try Task.checkCancellation()
-            let filename = "background-\(UUID().uuidString.lowercased()).jpg"
+            let filename = (festival ? "festival-" : "background-") + "\(UUID().uuidString.lowercased()).jpg"
             let url = directory.appendingPathComponent(filename)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try Task.checkCancellation()
@@ -217,7 +217,7 @@ enum TimetableBackgroundStore {
 
     static func discardImage(named filename: String) throws {
         try validateFilename(filename)
-        guard UserDefaults.standard.string(forKey: filenameKey) != filename else { return }
+        guard try !FestivalAppearance.references(filename) else { return }
         try removeBackgroundFile(named: filename)
     }
 
@@ -258,7 +258,7 @@ enum TimetableBackgroundStore {
     }
 
     static func removeBackground(filename: String) throws {
-        guard !filename.isEmpty else { return }
+        guard !filename.isEmpty, try !FestivalAppearance.festivalReferences(filename) else { return }
         try removeBackgroundFile(named: filename)
     }
 

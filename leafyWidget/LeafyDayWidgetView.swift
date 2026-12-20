@@ -93,7 +93,7 @@ struct LeafyDayWidgetView: View {
 
     private func endedState(count: Int) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Image(systemName: "checkmark.circle").foregroundStyle(palette.brand)
+            LeafyWidgetRestMark(palette: palette, size: isSmall ? 20 : 28, symbol: "checkmark.circle")
             Text(LeafyWidgetL10n.text(entry.selectedDayOffset == 0 ? "今日安排已结束" : "明日安排已结束"))
                 .font(.system(size: isSmall ? 11 : 13, weight: .semibold))
             Text(LeafyWidgetL10n.text("全天共 %d 项", count))

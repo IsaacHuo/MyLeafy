@@ -96,7 +96,7 @@ struct ProfileView: View {
         NavigationStack(path: $navigationPath) {
             profileSettingsList
                 .background(LeafyPageBackground())
-                .tint(themeColorPreference.swatchColor)
+                .tint(festival.active ? AppTheme.accent : themeColorPreference.swatchColor)
                 .navigationDestination(for: ProfileRoute.self) { route in
                     switch route {
                     case .timetableSharing:
@@ -111,7 +111,8 @@ struct ProfileView: View {
                     case .cacheSync:
                         CacheAndSyncView()
                     case .timetableBackground:
-                        TimetableBackgroundSettingsView()
+                        if festival.active { FestivalEditor(theme: festival.theme) }
+                        else { TimetableBackgroundSettingsView() }
                     case .personalization:
                         PersonalizationSettingsView()
                     case .timetableSettings:
@@ -219,6 +220,13 @@ struct ProfileView: View {
 
     private var profileSettingsList: some View {
         List {
+            if festival.active && festival.options.decorations {
+                FestivalBanner(
+                    appearance: festival,
+                    visible: appNavigation.selectedRootTab == .profile && navigationPath.isEmpty
+                )
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            }
             Section {
                 profileHeaderRow
             } header: {
@@ -489,11 +497,15 @@ struct ProfileView: View {
         appNavigation.requestedProfileRoute = nil
     }
 
+    @Environment(\.festivalAppearance) private var festival
+
     private var personalizationDetail: String {
-        themeColorPreference.title(language: leafyLanguage)
+        if festival.active { return festival.theme.localizedName }
+        return themeColorPreference.title(language: leafyLanguage)
     }
 
     private var timetableBackgroundDetail: String {
+        if festival.active { return festival.theme.localizedName }
         guard timetableBackgroundIsEnabled,
               let kind = TimetableBackgroundKind(rawValue: timetableBackgroundKindRaw),
               kind != .photo || !timetableBackgroundFilename.isEmpty else {
@@ -796,7 +808,7 @@ struct LeafyCompactProfileIconBadge: View {
     }
 }
 
-private struct IconAppearanceSwatch: View {
+struct IconAppearanceSwatch: View {
     let option: LeafyAppIconAppearancePreference
     let size: CGFloat
 
@@ -842,6 +854,7 @@ private struct IconAppearanceSwatch: View {
 }
 
 private struct PersonalizationSettingsView: View {
+    @Environment(\.festivalAppearance) private var festival
     @Environment(\.leafyLanguage) private var leafyLanguage
     @AppStorage(AppThemeColorPreference.storageKey) private var appThemeColorPreferenceRaw = AppThemeColorPreference
         .green.rawValue
@@ -908,27 +921,29 @@ private struct PersonalizationSettingsView: View {
 
     var body: some View {
         List {
-            Section {
-                ForEach(AppThemeColorPreference.allCases) { option in
-                    Button {
-                        selectThemeColor(option)
-                    } label: {
-                        selectionRow(
-                            title: option.title(language: leafyLanguage),
-                            isSelected: option == themeColorPreference
-                        ) {
-                            ThemeColorSwatch(option: option, size: 28)
+            FestivalPickerSection()
+            if !festival.active {
+                Section {
+                    ForEach(AppThemeColorPreference.allCases) { option in
+                        Button {
+                            selectThemeColor(option)
+                        } label: {
+                            selectionRow(
+                                title: option.title(language: leafyLanguage),
+                                isSelected: option == themeColorPreference
+                            ) {
+                                ThemeColorSwatch(option: option, size: 28)
+                            }
                         }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                } header: {
+                    Text("主题色")
+                } footer: {
+                    Text("主题色会用于 App 强调色、课程卡片和小组件外观。")
                 }
-            } header: {
-                Text("主题色")
-            } footer: {
-                Text("主题色会用于 App 强调色、课程卡片和小组件外观。")
+                .listRowBackground(AppTheme.cardBackground)
             }
-            .listRowBackground(AppTheme.cardBackground)
-
             Section {
                 ForEach(AppDisplaySizePreference.allCases) { option in
                     Button {
@@ -950,25 +965,26 @@ private struct PersonalizationSettingsView: View {
             }
             .listRowBackground(AppTheme.cardBackground)
 
-            Section {
-                ForEach(LeafyAppIconAppearancePreference.allCases) { option in
-                    Button {
-                        appIconAppearancePreferenceRaw = option.rawValue
-                    } label: {
-                        selectionRow(
-                            title: option.title(language: leafyLanguage),
-                            isSelected: option == iconAppearancePreference
-                        ) {
-                            IconAppearanceSwatch(option: option, size: 30)
+            if !festival.active {
+                Section {
+                    ForEach(LeafyAppIconAppearancePreference.allCases) { option in
+                        Button {
+                            appIconAppearancePreferenceRaw = option.rawValue
+                        } label: {
+                            selectionRow(
+                                title: option.title(language: leafyLanguage),
+                                isSelected: option == iconAppearancePreference
+                            ) {
+                                IconAppearanceSwatch(option: option, size: 30)
+                            }
                         }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                } header: {
+                    Text("App 外观")
                 }
-            } header: {
-                Text("App 外观")
+                .listRowBackground(AppTheme.cardBackground)
             }
-            .listRowBackground(AppTheme.cardBackground)
-
             Section {
                 ForEach([AppLanguagePreference.system, .zhHans, .enUS], id: \.self) { option in
                     Button {

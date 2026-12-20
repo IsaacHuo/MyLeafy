@@ -511,3 +511,223 @@ extension ICloudSyncInfrastructureTests {
         XCTAssertTrue(persisted.inbox.isEmpty)
     }
 }
+
+extension ICloudSyncInfrastructureTests {
+    func testFestivalSelectionAndPhotoStayTogetherAndOutsideLegacyPreferences() throws {
+        let suite = "festival-sync-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let name = "festival-" + UUID().uuidString + ".jpg"
+        let url = try ICloudLocalData.fileURL("background/" + name)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let bytes = Data("test image bytes".utf8)
+        try bytes.write(to: url)
+        var options = FestivalOptions()
+        options.photo = name
+        try FestivalAppearance(theme: .christmas, options: options).save(defaults: defaults)
+        try FestivalAppearance(theme: .spring, options: options).save(defaults: defaults)
+        let values = try ICloudFestivalData.capture(
+            defaults: defaults,
+            scope: "",
+            journal: ICloudSyncJournal(),
+            onlyKeys: nil
+        )
+        XCTAssertEqual(values.count, 3)
+        XCTAssertTrue(values.allSatisfy { $0.isFestival && $0.recordName.hasPrefix("festival-") })
+        XCTAssertTrue(Set(ICloudLocalData.preferenceKeys).isDisjoint(with: ICloudFestivalData.keys))
+        let key = "preference/festival.christmas"
+        let scoped = try ICloudFestivalData.capture(
+            defaults: defaults,
+            scope: "",
+            journal: ICloudSyncJournal(),
+            onlyKeys: [key]
+        )
+        XCTAssertEqual(scoped.count, 1)
+        var remote = try XCTUnwrap(scoped.first)
+        XCTAssertEqual(remote.filePath, "background/" + name)
+        XCTAssertEqual(remote.fileDigest, ICloudSyncValue.digest(bytes))
+        try ICloudFestivalData.validate(remote)
+        remote.filePath = "background/festival-different.jpg"
+        XCTAssertThrowsError(try ICloudFestivalData.validate(remote))
+        remote.deleted = true
+        try ICloudFestivalData.apply(remote, defaults: defaults, scope: "")
+        XCTAssertNil(defaults.data(forKey: Festival.christmas.key))
+        let path = "background/" + name
+        try ICloudFestivalData.discardIfUnused(path, journal: ICloudSyncJournal(), defaults: defaults)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        defaults.removeObject(forKey: Festival.spring.key)
+        try ICloudFestivalData.discardIfUnused(path, journal: ICloudSyncJournal(), defaults: defaults)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testFestivalJournalRoundTripHidesNewRecordsFromOlderClients() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("journal.json")
+        let key = "preference/festival.spring"
+        let photo = "background/festival-spring.jpg"
+        let theme = ICloudSyncValue(key: key, payload: Data([1]), modifiedAt: .distantPast,
+                                    filePath: photo, fileDigest: "photo")
+        let existing = ICloudSyncValue(
+            key: "preference/appThemeColorPreference",
+            payload: Data([2]),
+            modifiedAt: .distantPast
+        )
+        var journal = ICloudSyncJournal()
+        XCTAssertTrue(journal.capture([theme, existing]))
+        journal.inbox[key] = theme
+        journal.systemFields[key] = Data([3])
+        journal.refetch = [theme.recordName]
+        try journal.save(to: url)
+        let legacy = try JSONDecoder().decode(ICloudSyncJournal.self, from: Data(contentsOf: url))
+        XCTAssertEqual(legacy.records, [existing.key: existing])
+        XCTAssertEqual(legacy.pending, [existing.key])
+        XCTAssertTrue(legacy.inbox.isEmpty && legacy.refetch.isEmpty && legacy.systemFields.isEmpty)
+        var restored = try ICloudSyncJournal.load(from: url)
+        XCTAssertEqual(restored.records, journal.records)
+        XCTAssertEqual(restored.pending, journal.pending)
+        XCTAssertEqual(restored.inbox, journal.inbox)
+        XCTAssertEqual(restored.systemFields, journal.systemFields)
+        XCTAssertEqual(restored.refetch, journal.refetch)
+        XCTAssertTrue(restored.capture([existing]))
+        let deleted = try XCTUnwrap(restored.records[key])
+        XCTAssertTrue(deleted.deleted)
+        XCTAssertNil(deleted.filePath)
+        XCTAssertNil(deleted.fileDigest)
+        XCTAssertTrue(restored.capture([theme, existing]))
+        XCTAssertEqual(restored.records[key]?.deleted, false)
+    }
+
+    func testMalformedFestivalCloudPreferenceDoesNotReplaceSelection() throws {
+        let suite = "festival-sync-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = "preference/festival.selection"
+        var remote = ICloudSyncValue(key: key, payload: try ICloudLocalData.encode(Festival.spring), modifiedAt: Date())
+        try ICloudFestivalData.apply(remote, defaults: defaults, scope: "")
+        remote.payload = Data("\"unknown\"".utf8)
+        XCTAssertThrowsError(try ICloudFestivalData.apply(remote, defaults: defaults, scope: ""))
+        XCTAssertEqual(try FestivalAppearance.current(defaults: defaults).theme, .spring)
+        var options = FestivalOptions()
+        options.photo = "festival-../another.jpg"
+        remote.key = "preference/festival.spring"
+        remote.payload = try ICloudLocalData.encode(options)
+        XCTAssertThrowsError(try ICloudFestivalData.apply(remote, defaults: defaults, scope: ""))
+        XCTAssertNil(defaults.data(forKey: Festival.spring.key))
+    }
+}
+
+extension ICloudSyncInfrastructureTests {
+    func testFestivalZoneRejectsCrossZoneWritesAndRetriesFailedCommit() throws {
+        let manager = ActiveCampusContext.networkManager
+        manager.persistAuthenticatedIdentity(eduID: "festival-retry-" + UUID().uuidString)
+        let identity = try XCTUnwrap(ActiveCampusContext.identity)
+        let directory = try XCTUnwrap(CampusStoreScope.scopedStoreURL(for: identity)).deletingLastPathComponent()
+        let defaults = UserDefaults.standard
+        let localKey = Festival.localKey(Festival.selectionKey, scope: identity.scopeKey)
+        let previous = defaults.object(forKey: localKey)
+        defer {
+            defaults.set(previous, forKey: localKey)
+            manager.clearSession()
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let container = try AppModelContainerFactory.make().container
+        let coordinator = ICloudSyncCoordinator()
+        coordinator.configure(context: container.mainContext)
+        let oldData = try ICloudLocalData.encode(Festival.christmas)
+        defaults.set(oldData, forKey: localKey)
+        let remote = ICloudSyncValue(key: "preference/festival.selection",
+                                     payload: try ICloudLocalData.encode(Festival.spring), modifiedAt: Date())
+        func record(_ prefix: String) throws -> CKRecord {
+            let zone = CKRecordZone.ID(zoneName: prefix + identity.scopeKey)
+            let result = CKRecord(
+                recordType: "PersonalValue",
+                recordID: .init(recordName: remote.recordName, zoneID: zone)
+            )
+            result["value"] = try ICloudLocalData.encode(remote) as NSData
+            return result
+        }
+        XCTAssertThrowsError(try coordinator.receive(record("personal-")))
+        XCTAssertTrue(coordinator.journal.inbox.isEmpty)
+        try coordinator.receive(record("festival-"))
+        XCTAssertThrowsError(try coordinator.applyInbox(save: { _ in throw CocoaError(.fileWriteOutOfSpace) }))
+        XCTAssertEqual(defaults.data(forKey: localKey), oldData)
+        XCTAssertEqual(coordinator.journal.inbox[remote.key], remote)
+        try coordinator.applyInbox()
+        XCTAssertEqual(defaults.data(forKey: localKey), remote.payload)
+        XCTAssertTrue(coordinator.journal.inbox.isEmpty)
+        XCTAssertFalse(coordinator.journal.pending.contains(remote.key))
+    }
+}
+
+extension ICloudSyncInfrastructureTests {
+    func testMissingFestivalImageRetainsDigestAndRepairsOnlyKnownBytes() throws {
+        let suite = "festival-repair-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let photo = "festival-" + UUID().uuidString + ".jpg"
+        let path = "background/" + photo
+        let url = try ICloudLocalData.fileURL(path)
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent(photo)
+        defer {
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.removeItem(at: source)
+        }
+        var options = FestivalOptions()
+        options.photo = photo
+        try FestivalAppearance(theme: .spring, options: options).save(defaults: defaults, scope: "one")
+        let key = "preference/festival.spring"
+        var journal = ICloudSyncJournal()
+        let initial = try ICloudFestivalData.capture(defaults: defaults, scope: "one", journal: journal, onlyKeys: nil)
+        XCTAssertEqual(initial.map(\.key), ["preference/festival.selection"])
+        let bytes = Data("known photo".utf8)
+        let previous = ICloudSyncValue(key: key, payload: try ICloudLocalData.encode(options), modifiedAt: Date(),
+                                       filePath: path, fileDigest: ICloudSyncValue.digest(bytes))
+        journal.records[key] = previous
+        let captured = try ICloudFestivalData.capture(
+            defaults: defaults,
+            scope: "one",
+            journal: journal,
+            onlyKeys: [key]
+        )
+        XCTAssertEqual(captured.first?.fileDigest, previous.fileDigest)
+        XCTAssertTrue(try ICloudFestivalData.needsRepair(previous))
+        try bytes.write(to: source)
+        try ICloudFestivalData.restorePhoto(previous, source: source, previous: previous)
+        XCTAssertFalse(try ICloudFestivalData.needsRepair(previous))
+        try Data("damaged".utf8).write(to: url)
+        XCTAssertThrowsError(try ICloudFestivalData.restorePhoto(previous, source: source, previous: nil))
+        try ICloudFestivalData.restorePhoto(previous, source: source, previous: previous)
+        XCTAssertEqual(try Data(contentsOf: url), bytes)
+        defaults.removePersistentDomain(forName: suite)
+        journal.pending = [key]
+        try ICloudFestivalData.discardIfUnused(path, journal: journal, defaults: defaults)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        journal.inbox[key] = journal.records.removeValue(forKey: key)
+        journal.pending = []
+        try ICloudFestivalData.discardIfUnused(path, journal: journal, defaults: defaults)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testFestivalLocalScopesUseStableCloudKeysWithoutCrossAccountEdits() throws {
+        let suite = "festival-scopes-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try FestivalAppearance(theme: .christmas, options: .init()).save(defaults: defaults, scope: "one")
+        try FestivalAppearance(theme: .spring, options: .init()).save(defaults: defaults, scope: "two")
+        let values = try ICloudFestivalData.capture(
+            defaults: defaults,
+            scope: "one",
+            journal: ICloudSyncJournal(),
+            onlyKeys: nil
+        )
+        XCTAssertEqual(Set(values.map(\.key)), ["preference/festival.selection", "preference/festival.christmas"])
+        var selection = try XCTUnwrap(values.first { $0.key == "preference/festival.selection" })
+        selection.deleted = true
+        try ICloudFestivalData.apply(selection, defaults: defaults, scope: "one")
+        XCTAssertEqual(try FestivalAppearance.current(defaults: defaults, scope: "one").theme, .standard)
+        XCTAssertEqual(try FestivalAppearance.current(defaults: defaults, scope: "two").theme, .spring)
+        XCTAssertNil(defaults.object(forKey: Festival.selectionKey))
+    }
+}

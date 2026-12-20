@@ -92,10 +92,13 @@ struct AcademicDetailSectionHeader: View {
     let title: String
 
     var body: some View {
-        Text(L10n.text(title, language: leafyLanguage))
-            .leafySubheadline()
-            .foregroundStyle(AppTheme.secondaryText)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 5) {
+            Text(L10n.text(title, language: leafyLanguage))
+                .leafySubheadline()
+                .foregroundStyle(AppTheme.secondaryText)
+            LeafyFestivalEmblem(size: 19)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

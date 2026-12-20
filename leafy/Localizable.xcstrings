@@ -1,6 +1,316 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
+    "08:00  高等数学" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "08:00  Mathematics"
+          }
+        }
+      }
+    },
+    "10:00  大学英语" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10:00  College English"
+          }
+        }
+      }
+    },
+    "主题" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Themes"
+          }
+        }
+      }
+    },
+    "主题效果" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theme Effects"
+          }
+        }
+      }
+    },
+    "使用主题插画" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use Theme Artwork"
+          }
+        }
+      }
+    },
+    "冬日来信" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Winter Letter"
+          }
+        }
+      }
+    },
+    "卡片不透明度" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card Opacity"
+          }
+        }
+      }
+    },
+    "外观更新提示" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appearance Update"
+          }
+        }
+      }
+    },
+    "小组件" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widget"
+          }
+        }
+      }
+    },
+    "岁岁长安" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Year Wishes"
+          }
+        }
+      }
+    },
+    "应用主题" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply Theme"
+          }
+        }
+      }
+    },
+    "应用后才会保存更改。" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes are saved when you apply the theme."
+          }
+        }
+      }
+    },
+    "应用图标" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Icon"
+          }
+        }
+      }
+    },
+    "当前设备无法更换图标，其他外观已保留。" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device doesn’t support changing the app icon. Your other appearance settings have been saved."
+          }
+        }
+      }
+    },
+    "恢复主题色" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset Theme Color"
+          }
+        }
+      }
+    },
+    "恢复主题默认设置" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset Theme to Defaults"
+          }
+        }
+      }
+    },
+    "成绩查询" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grades"
+          }
+        }
+      }
+    },
+    "未能更新主题" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t Update Theme"
+          }
+        }
+      }
+    },
+    "校园社区" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campus Community"
+          }
+        }
+      }
+    },
+    "桌面图标未更换，其他外观已保留。" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app icon didn’t change. Your other appearance settings have been saved."
+          }
+        }
+      }
+    },
+    "模糊程度" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blur"
+          }
+        }
+      }
+    },
+    "此主题已在其他设备更新，请返回后重新预览。" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This theme was updated on another device. Go back and preview it again."
+          }
+        }
+      }
+    },
+    "点亮挂饰" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light up the ornament"
+          }
+        }
+      }
+    },
+    "照片浓度" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo Opacity"
+          }
+        }
+      }
+    },
+    "熄灭挂饰" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn off the ornament light"
+          }
+        }
+      }
+    },
+    "环境动效" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambient Animation"
+          }
+        }
+      }
+    },
+    "节日装饰" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Festive Decorations"
+          }
+        }
+      }
+    },
+    "课程配色" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Course Colors"
+          }
+        }
+      }
+    },
+    "跟随主题" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Match Theme"
+          }
+        }
+      }
+    },
+    "跟随背景" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Match Background"
+          }
+        }
+      }
+    },
+    "默认外观" : {
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default"
+          }
+        }
+      }
+    },
     "可多选" : {
       "localizations" : {
         "en-US" : {

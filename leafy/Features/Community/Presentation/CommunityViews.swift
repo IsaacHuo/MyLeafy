@@ -1076,23 +1076,35 @@ struct RealCommunitySectionView: View {
                 Task { await viewModel.retryPolls() }
             }
         } else if viewModel.items.isEmpty && feedQuery.contentFilter == .polls {
-            ContentUnavailableView("暂无投票", systemImage: "chart.bar.xaxis", description: Text("有同学发起新投票后会显示在这里。"))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
+            ContentUnavailableView {
+                LeafyEmptyLabel(title: "暂无投票", systemImage: "chart.bar.xaxis")
+            } description: {
+                Text("有同学发起新投票后会显示在这里。")
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
         } else if viewModel.items.isEmpty && feedQuery.category == nil && !feedQuery.hasSearch {
             if feedQuery.mode.isHot {
-                ContentUnavailableView("暂无热门帖子", systemImage: "flame", description: Text("近 30 天有新互动后会显示在这里。"))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
+                ContentUnavailableView {
+                    LeafyEmptyLabel(title: "暂无热门帖子", systemImage: "flame")
+                } description: {
+                    Text("近 30 天有新互动后会显示在这里。")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
             } else {
                 ContentUnavailableView("请下拉刷新", systemImage: "text.bubble", description: Text("以获取社区最新内容"))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
             }
         } else if viewModel.items.isEmpty {
-            ContentUnavailableView("没有匹配的帖子", systemImage: "magnifyingglass", description: Text("换个分类或关键词试试。"))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
+            ContentUnavailableView {
+                LeafyEmptyLabel(title: "没有匹配的帖子", systemImage: "magnifyingglass")
+            } description: {
+                Text("换个分类或关键词试试。")
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
         } else {
             if feedQuery.mode.isHot {
                 VStack(alignment: .leading, spacing: 4) {
@@ -1588,9 +1600,13 @@ struct CommunitySearchSheet: View {
                 searchRefreshID = UUID()
             }
         } else if viewModel.posts.isEmpty {
-            ContentUnavailableView("没有匹配的帖子", systemImage: "magnifyingglass", description: Text("换个关键词试试。"))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
+            ContentUnavailableView {
+                LeafyEmptyLabel(title: "没有匹配的帖子", systemImage: "magnifyingglass")
+            } description: {
+                Text("换个关键词试试。")
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
         } else {
             ForEach(viewModel.posts) { post in
                 RealCommunityPostCard(
@@ -1706,9 +1722,13 @@ struct CommunityPollsSheet: View {
                 Task { await viewModel.load() }
             }
         } else if viewModel.polls.isEmpty {
-            ContentUnavailableView("暂无投票", systemImage: "chart.bar.xaxis", description: Text("发布一个单选投票，大家投完后就能看到统计。"))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 24)
+            ContentUnavailableView {
+                LeafyEmptyLabel(title: "暂无投票", systemImage: "chart.bar.xaxis")
+            } description: {
+                Text("发布一个单选投票，大家投完后就能看到统计。")
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 24)
         } else {
             ForEach(viewModel.polls) { poll in
                 CommunityPollCard(

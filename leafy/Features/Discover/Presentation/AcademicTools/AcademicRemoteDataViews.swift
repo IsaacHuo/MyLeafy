@@ -49,7 +49,7 @@ struct ExamScheduleView: View {
             if exams.isEmpty, !isLoading, errorMessage == nil {
                 examStatusCard {
                     ContentUnavailableView {
-                        Label("暂无考试安排", systemImage: "doc.text.magnifyingglass")
+                        LeafyEmptyLabel(title: "暂无考试安排", systemImage: "doc.text.magnifyingglass")
                     } description: {
                         Text(isCustomCampus ? "手动添加或导入考试后，会显示在考试安排和课表考试提示中。" : "登录教务系统后可获取考试安排。")
                     } actions: {

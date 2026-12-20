@@ -36,6 +36,12 @@ final class ICloudSyncCoordinator: ObservableObject {
     private var generation = UUID()
     private let log = Logger(subsystem: "com.isaachuo.leafy", category: "ICloudSync")
     private var zoneID: CKRecordZone.ID { CKRecordZone.ID(zoneName: "personal-" + (identity?.scopeKey ?? "none")) }
+    private var festivalZoneID: CKRecordZone
+        .ID { CKRecordZone.ID(zoneName: "festival-" + (identity?.scopeKey ?? "none")) }
+    private var zones: [CKRecordZone.ID] { [zoneID, festivalZoneID] }
+    private func recordID(_ name: String) -> CKRecord.ID {
+        CKRecord.ID(recordName: name, zoneID: name.hasPrefix("festival-") ? festivalZoneID : zoneID)
+    }
     private var container: CKContainer { CKContainer(identifier: Self.containerIdentifier) }
 
     init() {
@@ -181,16 +187,17 @@ final class ICloudSyncCoordinator: ObservableObject {
                 guard let engine else { return }
                 phase = .cloudSpace
                 let database = container.privateCloudDatabase
-                let zone = zoneID
-                try await ICloudZonePreparation.ensure(fetch: {
-                    _ = try await database.recordZone(for: zone)
-                }, create: {
-                    try self.check(token)
-                    _ = try await database.save(CKRecordZone(zoneID: zone))
-                })
-                try check(token)
+                for zone in zones {
+                    try await ICloudZonePreparation.ensure(fetch: {
+                        _ = try await database.recordZone(for: zone)
+                    }, create: {
+                        try self.check(token)
+                        _ = try await database.save(CKRecordZone(zoneID: zone))
+                    })
+                    try check(token)
+                }
                 phase = .download
-                try await engine.fetchChanges(.init(scope: .zoneIDs([zoneID])))
+                try await engine.fetchChanges(.init(scope: .zoneIDs(zones)))
                 try check(token)
                 if let reportedError { throw reportedError }
                 phase = .merge
@@ -203,7 +210,9 @@ final class ICloudSyncCoordinator: ObservableObject {
                 readyToSend = true
                 queuePending(on: engine)
                 phase = .upload
-                try await engine.sendChanges(.init(scope: .zoneIDs([zoneID])))
+                try await engine.sendChanges(.init(scope: .zoneIDs(zones)))
+                try check(token)
+                try await repairFestivalPhotos(token: token)
                 try check(token)
                 if let reportedError { throw reportedError }
                 if journal.pending.isEmpty && journal.inbox.isEmpty && journal.refetch
@@ -251,6 +260,12 @@ final class ICloudSyncCoordinator: ObservableObject {
     private func preferenceSnapshot() -> NSDictionary {
         var values: [String: Any] = [:]
         for key in ICloudLocalData.preferenceKeys { values[key] = UserDefaults.standard.object(forKey: key) }
+        if let scope = identity?.scopeKey {
+            for key in ICloudFestivalData.keys {
+                let localKey = Festival.localKey(key, scope: scope)
+                values[localKey] = UserDefaults.standard.object(forKey: localKey)
+            }
+        }
         return NSDictionary(dictionary: values)
     }
     private func preferencesDidChange() {
@@ -293,13 +308,37 @@ final class ICloudSyncCoordinator: ObservableObject {
     }
     @discardableResult
     private func capture() throws -> Bool {
-        guard let context, journal.inbox.isEmpty else { return false }
+        guard let context, journal.inbox.isEmpty, let identity,
+              identity == ActiveCampusContext.identity else { return false }
+        let oldPhotos = festivalPhotoPaths
         let committed = ModelContext(context.container)
         committed.autosaveEnabled = false
-        let changed = journal.capture(try ICloudLocalData.capture(context: committed, journal: journal))
-        if changed { try persist() }
+        let changed = journal.capture(try ICloudLocalData.capture(
+            context: committed,
+            journal: journal,
+            scope: identity.scopeKey
+        ))
+        if changed {
+            try persist()
+            for path in oldPhotos.subtracting(festivalPhotoPaths) {
+                try ICloudFestivalData.discardIfUnused(path, journal: journal, defaults: .standard)
+            }
+        }
         return changed
     }
+    private var festivalPhotoPaths: Set<String> {
+        Set(ICloudFestivalData.keys.compactMap { journal.records["preference/" + $0]?.filePath })
+    }
+
+    func discardFestivalPhotoIfUnused(_ filename: String) throws {
+        guard filename.hasPrefix("festival-"), !filename.contains("/"), !filename.contains("\\"),
+              !filename.contains("\0") else {
+            throw CocoaError(.fileReadInvalidFileName)
+        }
+        guard identity == ActiveCampusContext.identity else { return }
+        try ICloudFestivalData.discardIfUnused("background/" + filename, journal: journal, defaults: .standard)
+    }
+
     private func persist() throws {
         guard loaded, let journalURL else { throw ICloudSyncFailure.message("同步记录不可用。") }
         try journal.save(to: journalURL); publish()
@@ -326,7 +365,7 @@ final class ICloudSyncCoordinator: ObservableObject {
     private func queuePending(on engine: CKSyncEngine) {
         guard readyToSend else { return }
         engine.state.add(pendingRecordZoneChanges: journal.pending.compactMap { key in
-            journal.records[key].map { .saveRecord(CKRecord.ID(recordName: $0.recordName, zoneID: zoneID)) }
+            journal.records[key].map { .saveRecord(recordID($0.recordName)) }
         })
     }
     private func fields(of record: CKRecord) -> Data {
@@ -342,7 +381,7 @@ final class ICloudSyncCoordinator: ObservableObject {
             coder.finishDecoding(); record = restored
         } else { record = CKRecord(
             recordType: "PersonalValue",
-            recordID: CKRecord.ID(recordName: value.recordName, zoneID: zoneID)
+            recordID: recordID(value.recordName)
         ) }
         var header = value
         if value.payload.count > 600_000 {
@@ -366,7 +405,8 @@ final class ICloudSyncCoordinator: ObservableObject {
         return record
     }
     func receive(_ record: CKRecord) throws {
-        guard record.recordID.zoneID == zoneID else { return }
+        guard zones.contains(record.recordID.zoneID) else { return }
+        guard record.recordID == recordID(record.recordID.recordName) else { throw CocoaError(.fileReadCorruptFile) }
         journal.refetch.insert(record.recordID.recordName)
         try persist()
         guard let data = record["value"] as? Data else { throw CocoaError(.fileReadCorruptFile) }
@@ -382,8 +422,9 @@ final class ICloudSyncCoordinator: ObservableObject {
         guard value.deleted || value.key.hasPrefix("file/") || !value.payload.isEmpty else {
             throw ICloudSyncFailure.message("iCloud 数据尚未下载完整，请重试。")
         }
+        if value.isFestival { try ICloudFestivalData.validate(value) }
         guard value.recordName == record.recordID.recordName,
-              value.filePath == nil || value.key == "file/" + value.filePath!
+              value.isFestival || value.filePath == nil || value.key == "file/" + value.filePath!
         else { throw CocoaError(.fileReadCorruptFile) }
         journal.systemFields[value.key] = fields(of: record)
         journal.inbox[value.key] = value
@@ -409,37 +450,62 @@ final class ICloudSyncCoordinator: ObservableObject {
         journal.refetch.remove(record.recordID.recordName)
         try persist()
     }
+    private func notifyFestivalRestore() {
+        guard identity == ActiveCampusContext.identity else { return }
+        NotificationCenter.default.post(name: Notification.Name("FestivalPreferencesRestored"), object: nil)
+    }
+
+    // Repair only after ordinary uploads, so missing local images never block
+    // personal data. Never replace newer local options with the cloud payload.
+    private func repairFestivalPhotos(token: UUID) async throws {
+        guard let scope = identity?.scopeKey else { return }
+        for key in ICloudFestivalData.keys {
+            let localKey = Festival.localKey(key, scope: scope)
+            guard let data = UserDefaults.standard.data(forKey: localKey),
+                  let path = try ICloudFestivalData.photoPath(key: key, data: data) else { continue }
+            guard let value = journal.records["preference/" + key], !value.deleted,
+                  value.filePath == path else {
+                if !FileManager.default.fileExists(atPath: try ICloudLocalData.fileURL(path).path) {
+                    throw ICloudSyncFailure.message("主题照片缺失，请重新选择照片后重试。")
+                }
+                continue
+            }
+            guard try ICloudFestivalData.needsRepair(value) else { continue }
+            let record = try await container.privateCloudDatabase.record(for: recordID(value.recordName))
+            try check(token)
+            guard UserDefaults.standard.data(forKey: localKey) == data,
+                  journal.records[value.key]?.revision == value.revision else { continue }
+            guard let source = (record["asset"] as? CKAsset)?.fileURL else {
+                throw ICloudSyncFailure.message("iCloud 中的主题照片暂不可用，请稍后重试。")
+            }
+            try ICloudFestivalData.restorePhoto(value, source: source, previous: value)
+            notifyFestivalRestore()
+        }
+    }
+
     private func recoverInboxAssets(token: UUID) async throws {
         for name in journal.refetch {
-            let record = try await container.privateCloudDatabase.record(for: CKRecord.ID(
-                recordName: name,
-                zoneID: zoneID
-            ))
+            let record = try await container.privateCloudDatabase.record(for: recordID(name))
             try check(token); try receive(record)
         }
         let needed = try Set(journal.inbox.values.flatMap { try ICloudLocalData.requiredFiles(for: $0) })
         for path in needed where !FileManager.default.fileExists(atPath: try ICloudLocalData.fileURL(path).path) {
             let name = ICloudSyncValue.digest(Data(("file/" + path).utf8))
-            let record = try await container.privateCloudDatabase.record(for: CKRecord.ID(
-                recordName: name,
-                zoneID: zoneID
-            ))
+            let record = try await container.privateCloudDatabase.record(for: recordID(name))
             try check(token); try receive(record)
         }
         for value in journal.inbox.values where value.filePath != nil && !value.deleted {
             let staged = journalURL!.deletingLastPathComponent().appendingPathComponent(value.recordName + ".asset")
             if FileManager.default.fileExists(atPath: staged.path),
                try ICloudLocalData.fileDigest(staged) == value.fileDigest { continue }
-            let record = try await container.privateCloudDatabase.record(for: CKRecord.ID(
-                recordName: value.recordName,
-                zoneID: zoneID
-            ))
+            let record = try await container.privateCloudDatabase.record(for: recordID(value.recordName))
             try check(token)
             try receive(record)
         }
     }
     func applyInbox(save: (ModelContext) throws -> Void = { try $0.save() }) throws {
         guard let sourceContext = context, !journal.inbox.isEmpty else { return }
+        guard let identity, identity == ActiveCampusContext.identity else { throw CancellationError() }
         let context = ModelContext(sourceContext.container)
         context.autosaveEnabled = false
         applying = true
@@ -449,9 +515,20 @@ final class ICloudSyncCoordinator: ObservableObject {
             $1.filePath == nil ? 1 : 0,
             $1.key
         ) }
-        let latest = try ICloudLocalData.capture(context: context, journal: journal, onlyKeys: Set(journal.inbox.keys))
+        let latest = try ICloudLocalData.capture(
+            context: context,
+            journal: journal,
+            scope: identity.scopeKey,
+            onlyKeys: Set(journal.inbox.keys)
+        )
         let latestByKey = Dictionary(uniqueKeysWithValues: latest.map { ($0.key, $0) })
-        if journal.captureBeforeMerge(latest, incoming: values) { try persist() }
+        let oldPhotos = festivalPhotoPaths
+        if journal.captureBeforeMerge(latest, incoming: values) {
+            try persist()
+            for path in oldPhotos.subtracting(festivalPhotoPaths) {
+                try ICloudFestivalData.discardIfUnused(path, journal: journal, defaults: .standard)
+            }
+        }
         let notificationChange = values
             .contains {
                 $0.key == "school/courses" || $0.key.hasPrefix("settings/timetable/") || $0.key
@@ -504,15 +581,28 @@ final class ICloudSyncCoordinator: ObservableObject {
                         guard try ICloudLocalData.fileDigest(staged) == remote.fileDigest
                         else { throw CocoaError(.fileReadCorruptFile) }
                         let target = try ICloudLocalData.fileURL(path)
-                        try Data(contentsOf: staged, options: .mappedIfSafe).write(
-                            to: target,
-                            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-                        )
+                        if remote.isFestival {
+                            try ICloudFestivalData.restorePhoto(
+                                remote,
+                                source: staged,
+                                previous: before.records[remote.key]
+                            )
+                        } else {
+                            try Data(contentsOf: staged, options: .mappedIfSafe).write(
+                                to: target,
+                                options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+                            )
+                        }
                     }
-                    try ICloudLocalData.apply(remote, context: context)
+                    if !remote.isFestival { try ICloudLocalData.apply(remote, context: context) }
                     journal.records[remote.key] = remote; journal.pending.remove(remote.key)
                 } else { journal.pending.insert(chosen.key) }
                 try save(context)
+                if chosen == remote && remote.isFestival {
+                    guard identity == ActiveCampusContext.identity else { throw CancellationError() }
+                    try ICloudFestivalData.apply(remote, defaults: .standard, scope: identity.scopeKey)
+                    notifyFestivalRestore()
+                }
                 committed = true
                 if notificationChange && chosen == remote && !notificationsInvalidated {
                     TimetableNotificationManager.cancelAllCourseReminders(courses: oldCourses)
@@ -529,6 +619,9 @@ final class ICloudSyncCoordinator: ObservableObject {
                         TimetableCacheMetadata.lastSyncAt = remote.modifiedAt; TimetableCacheMetadata
                             .lastFailureMessage = nil }
                     if remote.key == "school/grades" { SchoolDataCache.markGradeDetailsSynced(at: remote.modifiedAt) }
+                }
+                if chosen == remote && remote.isFestival, let oldPath = before.records[remote.key]?.filePath {
+                    try ICloudFestivalData.discardIfUnused(oldPath, journal: journal, defaults: .standard)
                 }
                 journal.inbox.removeValue(forKey: remote.key)
                 try persist()
@@ -554,15 +647,17 @@ final class ICloudSyncCoordinator: ObservableObject {
     }
     func deleteCloudData() async {
         guard loaded, let identity, identity == ActiveCampusContext.identity else { return }
-        let zone = zoneID
+        let deletionZones = zones.reversed()
         stop(); journal.enabled = false
         let token = generation
         do {
             try persist(); isBusy = true
             defer { if generation == token { isBusy = false } }
-            do { _ = try await container.privateCloudDatabase.deleteRecordZone(withID: zone) }
-            catch let error as CKError where error.code == .zoneNotFound { /* Already deleted. */ }
-            try check(token)
+            for zone in deletionZones {
+                do { _ = try await container.privateCloudDatabase.deleteRecordZone(withID: zone) }
+                catch let error as CKError where error.code == .zoneNotFound { /* Already deleted. */ }
+                try check(token)
+            }
             journal.engineState = nil; journal.systemFields = [:]; journal.inbox = [:]; journal.refetch = []; journal
                 .lastSuccess = nil
             journal.pending = Set(journal.records.keys)
@@ -602,13 +697,14 @@ extension ICloudSyncCoordinator: CKSyncEngineDelegate {
                 // Persist record IDs before staging any attachment. Even a decoding or
                 // download failure can be fetched again after the engine advances its cursor.
                 journal.refetch
-                    .formUnion(changes.modifications.filter { $0.record.recordID.zoneID == zoneID }
+                    .formUnion(changes.modifications
+                        .filter { $0.record.recordID == recordID($0.record.recordID.recordName) }
                         .map { $0.record.recordID.recordName })
                 try persist()
                 for item in changes.modifications {
                     do { try receive(item.record) } catch { report(error) }
                 }
-                for deletion in changes.deletions where deletion.recordID.zoneID == zoneID {
+                for deletion in changes.deletions where deletion.recordID == recordID(deletion.recordID.recordName) {
                     if let local = journal.records.values
                         .first(where: { $0.recordName == deletion.recordID.recordName }) {
                         var tombstone = local; tombstone.deleted = true; tombstone.modifiedAt = Date(); tombstone
@@ -619,7 +715,7 @@ extension ICloudSyncCoordinator: CKSyncEngineDelegate {
                 try persist(); try applyInbox()
                 if readyToSend && !journal.pending.isEmpty { queuePending(on: source) }
             case .fetchedDatabaseChanges(let changes):
-                if changes.deletions.contains(where: { $0.zoneID == zoneID }) {
+                if changes.deletions.contains(where: { zones.contains($0.zoneID) }) {
                     stop(); journal.enabled = false
                     journal.engineState = nil; journal.systemFields = [:]
                     journal.pending = Set(journal.records.keys)
@@ -670,17 +766,20 @@ extension ICloudSyncCoordinator: CKSyncEngineDelegate {
             let pendingIDs = Set(source.state.pendingRecordZoneChanges.compactMap { change -> CKRecord.ID? in
                 if case .saveRecord(let id) = change { return id }; return nil
             })
-            let values = journal.pending.sorted().compactMap { journal.records[$0] }.filter {
-                let id = CKRecord.ID(recordName: $0.recordName, zoneID: zoneID)
+            let values = try journal.pending.sorted().compactMap { journal.records[$0] }.filter {
+                if try ICloudFestivalData.needsRepair($0) { return false }
+                let id = recordID($0.recordName)
                 return pendingIDs.contains(id) && context.options.scope.contains(id)
             }.prefix(100)
-            guard !values.isEmpty else { return nil }
-            return CKSyncEngine.RecordZoneChangeBatch(recordsToSave: try values.map(cloudRecord))
+            guard let first = values.first else { return nil }
+            // Atomic record batches cannot span multiple custom zones.
+            let batch = values.filter { $0.isFestival == first.isFestival }
+            return CKSyncEngine.RecordZoneChangeBatch(recordsToSave: try batch.map(cloudRecord))
         } catch { report(error); return nil }
     }
     nonisolated func nextFetchChangesOptions(_ context: CKSyncEngine.FetchChangesContext,
                                              syncEngine: CKSyncEngine) async -> CKSyncEngine.FetchChangesOptions {
         await fetchOptions()
     }
-    private func fetchOptions() -> CKSyncEngine.FetchChangesOptions { .init(scope: .zoneIDs([zoneID])) }
+    private func fetchOptions() -> CKSyncEngine.FetchChangesOptions { .init(scope: .zoneIDs(zones)) }
 }
