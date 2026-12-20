@@ -554,7 +554,8 @@ final class TimetableTeacherReassociationTests: XCTestCase {
         try context.save()
         let first = makeRecord(teacher: "教师乙", weeks: Array(1 ... 16))
         var second = first
-        second.room = "102" // Existing stable keys include the building, but not the room.
+        // Overlapping weeks for the same arrangement must collide even with distinct week ranges.
+        second.weeks = Array(9 ... 16)
 
         XCTAssertThrowsError(try persistSplit(records: [first, second], existingCourses: [old], context: context))
         XCTAssertEqual(try context.fetch(FetchDescriptor<Course>()).count, 1)
