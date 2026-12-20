@@ -249,7 +249,8 @@ enum AppTheme {
     private static let themeColorPreferenceKey = AppThemeColorPreference.storageKey
 
     private static var themeColorPreference: AppThemeColorPreference {
-        AppThemeColorPreference.storedValue(UserDefaults.standard.string(forKey: themeColorPreferenceKey))
+        FestivalStore.shared.current.active ? .custom : AppThemeColorPreference
+            .storedValue(UserDefaults.standard.string(forKey: themeColorPreferenceKey))
     }
 
     private static var palette: ThemePalette {
@@ -286,8 +287,19 @@ enum AppTheme {
 
     private static func customPalette() -> ThemePalette {
         let base = AppThemeColorPreference.rgbComponents(
-            fromHex: UserDefaults.standard.string(forKey: AppThemeColorPreference.customColorHexKey)
+            fromHex: FestivalStore.shared.current.active ? FestivalStore.shared.current.hex : UserDefaults.standard
+                .string(forKey: AppThemeColorPreference.customColorHexKey)
         ) ?? (157, 193, 131)
+        let festival = FestivalStore.shared.current
+        if festival.active, festival.options.accent == nil {
+            let day = UIColor(color(base))
+            let night = UIColor(AppThemeColorPreference.color(fromHex: festival.theme.nightAccent))
+            let dynamic = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? night : day })
+            return ThemePalette(base: dynamic, emphasis: dynamic, soft: dynamic.opacity(0.14),
+                                textOnAccent: Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white
+                                }),
+                                courseCards: generatedCourseCards(from: base))
+        }
         let emphasis = mix(base, with: (0, 0, 0), amount: 0.42)
         let soft = mix(base, with: (255, 255, 255), amount: 0.84)
         let luminance = (base.red * 0.299 + base.green * 0.587 + base.blue * 0.114) / 255

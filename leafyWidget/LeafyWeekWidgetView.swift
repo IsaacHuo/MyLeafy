@@ -76,8 +76,11 @@ struct LeafyWeekWidgetView: View {
                 Link(destination: today.status == .needsUpdate ? LeafyWidgetRoute.cacheSync.url : LeafyWidgetRoute
                     .schedules.url) {
                         HStack(spacing: 7) {
-                            Image(systemName: today.status == .needsUpdate ? "arrow.clockwise" : "checkmark.circle")
-                                .foregroundStyle(palette.brand)
+                            if today.status == .needsUpdate {
+                                Image(systemName: "arrow.clockwise").foregroundStyle(palette.brand)
+                            } else {
+                                LeafyWidgetRestMark(palette: palette, size: 18, symbol: "checkmark.circle")
+                            }
                             Text(LeafyWidgetL10n.text(today.status == .needsUpdate ? "打开 App 更新小组件"
                                     : (today.items.isEmpty ? "当天没有安排" : "今日安排已结束")))
                                 .font(.system(size: 11, weight: .medium)).lineLimit(1)

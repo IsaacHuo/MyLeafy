@@ -17,7 +17,8 @@ nonisolated struct ICloudSyncValue: Codable, Equatable, Sendable {
         "TimetableCellReminder/",
         "ManualExam/"
     ].contains { key.hasPrefix($0) } }
-    var recordName: String { Self.digest(Data(key.utf8)) }
+    var isFestival: Bool { key.hasPrefix("preference/festival.") }
+    var recordName: String { (isFestival ? "festival-" : "") + Self.digest(Data(key.utf8)) }
     static func digest(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
 
     var isSingleton: Bool { key.hasPrefix("preference/") || key.hasPrefix("settings/") || key.hasPrefix("school/") }
@@ -43,13 +44,45 @@ nonisolated struct ICloudSyncJournal: Codable {
     var automaticRetryAt: Date?
     var enabled = false
 
+    // Keep the old top-level dictionaries readable on downgrade. The two zones
+    // still checkpoint atomically with the shared CKSyncEngine cursor.
+    private var festivalState: FestivalState?
+    private struct FestivalState: Codable {
+        var records: [String: ICloudSyncValue] = [:]
+        var pending: Set<String> = []
+        var inbox: [String: ICloudSyncValue] = [:]
+        var refetch: Set<String> = []
+        var systemFields: [String: Data] = [:]
+    }
+
     static func load(from url: URL) throws -> Self {
         guard FileManager.default.fileExists(atPath: url.path) else { return Self() }
-        return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+        var result = try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+        if let festival = result.festivalState {
+            result.records.merge(festival.records) { _, remote in remote }
+            result.pending.formUnion(festival.pending)
+            result.inbox.merge(festival.inbox) { _, remote in remote }
+            result.refetch.formUnion(festival.refetch)
+            result.systemFields.merge(festival.systemFields) { _, remote in remote }
+            result.festivalState = nil
+        }
+        return result
     }
     func save(to url: URL) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(self).write(
+        var disk = self
+        var festival = FestivalState()
+        for name in ICloudFestivalData.keys {
+            let key = "preference/" + name
+            festival.records[key] = disk.records.removeValue(forKey: key)
+            festival.inbox[key] = disk.inbox.removeValue(forKey: key)
+            festival.systemFields[key] = disk.systemFields.removeValue(forKey: key)
+            if disk.pending.remove(key) != nil { festival.pending.insert(key) }
+        }
+        festival.refetch = disk.refetch.filter { $0.hasPrefix("festival-") }
+        disk.refetch.subtract(festival.refetch)
+        disk.festivalState = festival
+        try JSONEncoder().encode(disk).write(
             to: url,
             options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
         )
@@ -71,6 +104,7 @@ nonisolated struct ICloudSyncJournal: Codable {
             changed = true
         }
         for (key, var value) in records where !value.deleted && !live.contains(key) {
+            if value.isFestival { value.filePath = nil; value.fileDigest = nil }
             value.deleted = true; value.payload = Data(); value.modifiedAt = now; value.revision = UUID().uuidString
             records[key] = value; pending.insert(key); changed = true
         }
@@ -96,6 +130,7 @@ nonisolated struct ICloudSyncJournal: Codable {
                 changed = true
             } else if var previous = records[remote.key], !previous.deleted, !remote.deleted,
                       !remote.key.hasPrefix("file/") {
+                if previous.isFestival { previous.filePath = nil; previous.fileDigest = nil }
                 previous.deleted = true; previous.payload = Data(); previous.modifiedAt = now
                 previous.revision = UUID().uuidString
                 records[previous.key] = previous; pending.insert(previous.key)

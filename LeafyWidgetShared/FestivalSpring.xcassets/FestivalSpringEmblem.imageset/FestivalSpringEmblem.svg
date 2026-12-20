@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<path d="M64 0 V49" stroke="#F5C05C" stroke-width="1.7779999999999998" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(64 49) rotate(0) scale(1.27)">
+<path fill="#BD2030" d="M-3 32L3 32L6 58L-6 58Z"/>
+<path d="M0 32V56 M-2 36L-3 55 M2 36L3 55" stroke="#FF805B" stroke-width="0.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="0" cy="32" r="4" fill="#F5C05C"/>
+<path fill="#8D1125" d="M-15 -27 Q-39 -26 -39 0 Q-39 26 -15 27H15 Q39 26 39 0 Q39 -26 15 -27Z"/>
+<path fill="#E72E26" d="M-12 -27 C-39 -25 -39 25 -12 27H12 C39 25 39 -25 12 -27Z"/>
+<path fill="#FF5332" d="M-6 -27 C-26 -26 -26 26 -6 27H6 C26 26 26 -26 6 -27Z"/>
+<g transform="translate(0 0) rotate(0) scale(1)">
+<path d="M-8 -26 C-23 -23 -23 23 -8 26 M-14 -26 C-36 -22 -36 22 -14 26" stroke="#F5C05C" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(0 0) rotate(0) scale(1)">
+<path d="M8 -26 C23 -23 23 23 8 26 M14 -26 C36 -22 36 22 14 26" stroke="#F5C05C" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<path fill="#8D1125" d="M-15 -33H15V-26H-15Z M-15 26H15V31H-15Z"/>
+<path d="M-16 -27H16 M-16 27H16 M-13 -31H13" stroke="#F5C05C" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(0 0) rotate(0) scale(1.38)">
+<g fill="#FFF1CF"><path transform="rotate(0)" d="M0 1 C-7 -3 -6 -10 -2 -10 Q0 -10 0 -8 Q1 -11 4 -9 Q8 -5 0 1Z"/>
+<path transform="rotate(72)" d="M0 1 C-7 -3 -6 -10 -2 -10 Q0 -10 0 -8 Q1 -11 4 -9 Q8 -5 0 1Z"/>
+<path transform="rotate(144)" d="M0 1 C-7 -3 -6 -10 -2 -10 Q0 -10 0 -8 Q1 -11 4 -9 Q8 -5 0 1Z"/>
+<path transform="rotate(216)" d="M0 1 C-7 -3 -6 -10 -2 -10 Q0 -10 0 -8 Q1 -11 4 -9 Q8 -5 0 1Z"/>
+<path transform="rotate(288)" d="M0 1 C-7 -3 -6 -10 -2 -10 Q0 -10 0 -8 Q1 -11 4 -9 Q8 -5 0 1Z"/>
+</g><circle cx="0" cy="0" r="3" fill="#BD2030"/>
+<circle cx="0" cy="0" r="1" fill="#FFF1CF"/>
+</g>
+</g>
+<g transform="translate(16 16) rotate(0) scale(1)">
+<path fill="#F5C05C" d="M0 -6 Q1 -1 5 0 Q1 1 0 6 Q-1 1 -5 0 Q-1 -1 0 -6Z"/>
+</g>
+<g transform="translate(104 96) rotate(0) scale(1.15)">
+<path fill="#F5C05C" d="M0 -6 Q1 -1 5 0 Q1 1 0 6 Q-1 1 -5 0 Q-1 -1 0 -6Z"/>
+</g>
+<g transform="translate(23 84) rotate(0) scale(0.65)">
+<path fill="#F5C05C" d="M0 -6 Q1 -1 5 0 Q1 1 0 6 Q-1 1 -5 0 Q-1 -1 0 -6Z"/>
+</g>
+
+</svg>

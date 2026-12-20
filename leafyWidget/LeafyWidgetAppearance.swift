@@ -8,10 +8,35 @@ struct LeafyWidgetBackground: View {
     var body: some View {
         LinearGradient(colors: [palette.surface, palette.surfaceTint],
                        startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay(alignment: .top) {
+                if let festival = palette.ornament {
+                    Image(decorative: festival.asset + "Decoration")
+                        .resizable()
+                        .scaledToFit()
+                        .opacity(palette.isDark ? 0.24 : 0.16)
+                }
+            }
+    }
+}
+
+struct LeafyWidgetRestMark: View {
+    let palette: LeafyWidgetPalette
+    let size: CGFloat
+    let symbol: String
+
+    var body: some View {
+        if let festival = palette.ornament {
+            Image(decorative: festival.asset + "Emblem")
+                .resizable().scaledToFit()
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: symbol).foregroundStyle(palette.brand)
+        }
     }
 }
 
 struct LeafyWidgetPalette {
+    let ornament: Festival?
     let surface: Color
     let surfaceTint: Color
     let brand: Color
@@ -35,16 +60,39 @@ struct LeafyWidgetPalette {
 
         isFullColor = renderingMode == .fullColor
         isDark = colorScheme == .dark
-        surface = colorScheme == .dark ? Color(white: 0.08) : .white
-        surfaceTint = Self.color(Self.mix(base, with: colorScheme == .dark
-                ? .black : .white, amount: colorScheme == .dark ? 0.88 : 0.96))
-        let controlColor = colorScheme == .dark ? base : Self.mix(emphasis, with: .black, amount: 0.04)
+        let festival = isFullColor ? theme.festival ?? .standard : .standard
+        ornament = festival != .standard && theme.decorations != false ? festival : nil
+        switch festival {
+        case .standard:
+            surface = isDark ? Color(white: 0.08) : .white
+            surfaceTint = Self.color(Self.mix(base, with: isDark ? .black : .white, amount: isDark ? 0.88 : 0.96))
+        case .christmas:
+            surface = isDark ? Self.color(.init(16, 47, 40)) : Self.color(.init(255, 249, 237))
+            surfaceTint = isDark ? Self.color(.init(13, 28, 26)) : Self.color(.init(229, 242, 230))
+        case .spring:
+            surface = isDark ? Self.color(.init(73, 23, 31)) : Self.color(.init(255, 244, 223))
+            surfaceTint = isDark ? Self.color(.init(40, 14, 21)) : Self.color(.init(255, 227, 211))
+        }
+        let controlColor: LeafyWidgetThemePalette.ColorComponents
+        if festival != .standard {
+            let isPreset = theme.customColorHex.caseInsensitiveCompare(festival.accent) == .orderedSame
+            if isDark {
+                controlColor = isPreset ? LeafyWidgetThemePalette.rgbComponents(fromHex: festival.nightAccent) ?? base :
+                    Self.mix(base, with: .white, amount: 0.48)
+            } else {
+                controlColor = isPreset ? base : emphasis
+            }
+        } else {
+            controlColor = isDark ? base : Self.mix(emphasis, with: .black, amount: 0.04)
+        }
         brand = isFullColor ? Self.color(controlColor) : .white
         onAccent = isFullColor ? Self.contrastingText(on: controlColor) : .white
         primary = !isFullColor || colorScheme == .dark ? .white : Self.color(textBase)
         secondary = !isFullColor || colorScheme == .dark ? .white.opacity(0.78) : Self.color(secondaryText)
         tertiary = !isFullColor || colorScheme == .dark ? .white.opacity(0.58) : Self.color(tertiaryText)
-        courseAccents = LeafyWidgetThemePalette.courseAccentColors(for: theme).map(Self.color)
+        let colors = festival.courses(dark: isDark).compactMap { LeafyWidgetThemePalette.rgbComponents(fromHex: $0) }
+        courseAccents = (colors.isEmpty ? LeafyWidgetThemePalette.courseAccentColors(for: theme) : colors)
+            .map(Self.color)
     }
 
     nonisolated private static func contrastingText(on color: LeafyWidgetThemePalette.ColorComponents) -> Color {

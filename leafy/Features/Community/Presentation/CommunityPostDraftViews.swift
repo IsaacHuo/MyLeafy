@@ -94,11 +94,11 @@ struct CommunityPostDraftsView: View {
             }
         } else if drafts.isEmpty {
             Section {
-                ContentUnavailableView(
-                    "暂无草稿",
-                    systemImage: "doc.text",
-                    description: Text("保存的帖子会显示在这里。")
-                )
+                ContentUnavailableView {
+                    LeafyEmptyLabel(title: "暂无草稿", systemImage: "doc.text")
+                } description: {
+                    Text("保存的帖子会显示在这里。")
+                }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 32)
             }

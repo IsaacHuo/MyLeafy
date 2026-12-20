@@ -15,6 +15,7 @@ import UserNotifications
 
 @main
 struct LeafyApp: App {
+    @State private var festivals = FestivalStore.shared
     @UIApplicationDelegateAdaptor(LeafyBackgroundSessionAppDelegate.self)
     private var backgroundSessionAppDelegate
 
@@ -66,7 +67,7 @@ struct LeafyApp: App {
     }
 
     private var themeColorPreference: AppThemeColorPreference {
-        AppThemeColorPreference.storedValue(appThemeColorPreferenceRaw)
+        festivals.current.active ? .custom : AppThemeColorPreference.storedValue(appThemeColorPreferenceRaw)
     }
 
     private var appearancePreference: AppAppearancePreference {
@@ -232,6 +233,21 @@ struct LeafyApp: App {
                     appNavigation.authenticationDidResume()
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: .campusIdentityDidChange)) { _ in
+                festivals.reload()
+            }
+            .onReceive(NotificationCenter.default
+                .publisher(for: Notification.Name("FestivalPreferencesRestored"))) { _ in
+                    festivals.reload()
+            }
+            .onChange(of: festivals.current) { _, _ in syncThemeAppearance() }
+            .alert(
+                "外观更新提示",
+                isPresented: Binding(get: { festivals.failure != nil }, set: { if !$0 { festivals.failure = nil } })
+            ) {
+                if festivals.retryIcon { Button("重试") { syncThemeAppearance() } }
+                Button("知道了", role: .cancel) {}
+            } message: { Text(festivals.failure ?? "") }
             .onChange(of: appThemeColorPreferenceRaw) { _, _ in
                 syncThemeAppearance()
             }
@@ -337,6 +353,7 @@ struct LeafyApp: App {
             .environment(\.leafyFontScale, displaySizePreference.fontScale)
             .environment(\.leafyControlScale, displaySizePreference.controlScale)
             .environment(\.leafyThemeColorPreference, themeColorPreference)
+            .environment(\.festivalAppearance, festivals.current)
             .environment(\.leafyLanguage, languagePreference)
             .environment(\.locale, languagePreference.locale)
             .environment(\.defaultMinListRowHeight, displaySizePreference.listRowMinHeight)

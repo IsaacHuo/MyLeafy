@@ -20,7 +20,7 @@ enum ICloudLocalData {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         return try encoder.encode(value)
     }
-    static func capture(context: ModelContext, journal: ICloudSyncJournal,
+    static func capture(context: ModelContext, journal: ICloudSyncJournal, scope: String,
                         onlyKeys: Set<String>? = nil) throws -> [ICloudSyncValue] {
         func includes(_ key: String) -> Bool { onlyKeys?.contains(key) ?? true }
         func includesKind(_ kind: String) -> Bool { onlyKeys?.contains(where: { $0.hasPrefix(kind + "/") }) ?? true }
@@ -110,6 +110,7 @@ enum ICloudLocalData {
             ) }
         }
         let defaults = UserDefaults.standard
+        result += try ICloudFestivalData.capture(defaults: defaults, scope: scope, journal: journal, onlyKeys: onlyKeys)
         for key in preferenceKeys where includes("preference/" + key) {
             if let value = defaults.object(forKey: key) {
                 let data = try PropertyListSerialization.data(

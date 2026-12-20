@@ -55,6 +55,8 @@ iOS 严格识别学校尚未排课学期的表头与空实验实习行，继续�
 
 ## 主要能力
 
+iOS 个性化新增两套内置节日主题，覆盖主界面、桌面图标与日/周小组件。节日主题按校园身份参与用户主动开启的 iCloud 同步。Android、微信小程序及服务端协议不变。
+
 | 能力 | iOS 实现与源码 | Android 实现与源码 | 差异与后续 |
 |---|---|---|---|
 | 登录、免登录与教务恢复 | 已合入；[Auth](../leafy/Features/Auth/)、[学校会话](../leafy/Services/SchoolAuthenticationService.swift)，含本科/研究生及本地入口边界 | 已合入；[Auth](../android/app/src/main/java/com/myleafy/android/features/auth/)、[初始同步](../android/app/src/main/java/com/myleafy/android/features/campus/InitialAcademicSync.kt)，本科与免登录 | 刻意保留登录范围差异；学校真实会话各端独立验收 |

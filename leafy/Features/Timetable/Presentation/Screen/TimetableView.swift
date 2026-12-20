@@ -273,7 +273,10 @@ struct TimetableView: View {
         )
     }
 
+    @Environment(\.festivalAppearance) private var festival
+
     private var usesCustomTimetableBackground: Bool {
+        if festival.active { return true }
         guard timetableBackgroundConfiguration.usesCustomBackground else { return false }
         if timetableBackgroundConfiguration.kind == .photo {
             return timetableBackgroundImage != nil
@@ -282,6 +285,10 @@ struct TimetableView: View {
     }
 
     private var timetableBackgroundCoursePalette: [Color]? {
+        if festival.active {
+            return festival.options.colors(for: festival.theme, dark: colorScheme == .dark)
+                .map { AppThemeColorPreference.color(fromHex: $0) }
+        }
         guard usesCustomTimetableBackground else { return nil }
         return timetableBackgroundConfiguration.coursePalette(colorScheme: colorScheme)
     }
@@ -451,7 +458,10 @@ struct TimetableView: View {
         ZStack {
             LeafyPageBackground()
 
-            if usesCustomTimetableBackground {
+            if festival.active {
+                FestivalScene(appearance: festival, visible: appNavigation.selectedRootTab == .timetable)
+                    .ignoresSafeArea()
+            } else if usesCustomTimetableBackground {
                 TimetableBackgroundLayer(
                     configuration: timetableBackgroundConfiguration,
                     image: timetableBackgroundImage
@@ -1836,7 +1846,8 @@ struct TimetableView: View {
         if case .course(let course) = item.agenda.kind,
            let palette = timetableBackgroundCoursePalette, !palette.isEmpty {
             return AppTheme.courseCardColor(for: course.displayCourseName + course.teacher, colors: palette)
-                .opacity(timetableBackgroundConfiguration.courseCardOpacity)
+                .opacity(festival.active ? festival.options.cardOpacity : timetableBackgroundConfiguration
+                    .courseCardOpacity)
         }
         if colorScheme == .dark { return AppTheme.accent(for: themeColorPreference).opacity(0.3) }
         let key: String

@@ -81,6 +81,41 @@ struct LeafyFloatingCapsuleModifier: ViewModifier {
     }
 }
 
+struct LeafyFestivalEmblem: View {
+    @Environment(\.festivalAppearance) private var festival
+    let size: CGFloat
+
+    var body: some View {
+        if festival.active && festival.options.decorations {
+            Image(festival.theme.asset + "Emblem")
+                .renderingMode(.original)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+struct LeafyEmptyLabel: View {
+    @Environment(\.festivalAppearance) private var festival
+    let title: LocalizedStringKey
+    let systemImage: String
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            if festival.active && festival.options.decorations {
+                LeafyFestivalEmblem(size: 64)
+            } else {
+                Image(systemName: systemImage)
+            }
+        }
+    }
+}
+
 struct LeafyIconBadge: View {
     @Environment(\.leafyControlScale) private var leafyControlScale
     @Environment(\.leafyThemeColorPreference) private var themeColorPreference

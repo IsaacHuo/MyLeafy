@@ -67,10 +67,15 @@ struct CampusRootView: View {
         }
     }
 
+    @Environment(\.festivalAppearance) private var festival
+
     private var sidebar: some View {
         GeometryReader { viewport in
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 4 * leafyControlScale) {
+                    if festival.active && festival.options.decorations {
+                        FestivalCharm(appearance: festival, visible: appNavigation.selectedRootTab == .academics)
+                    }
                     ForEach(destinations) { destination in
                         let isSelected = isSelected(destination)
                         let unreadCount = destination == .community ? notificationBadgeViewModel.unreadCount : 0

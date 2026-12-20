@@ -129,8 +129,13 @@ struct LeafyWidgetQuietState: View {
     var body: some View {
         Link(destination: status == .noEvents ? LeafyWidgetRoute.schedules.url : LeafyWidgetRoute.cacheSync.url) {
             VStack(alignment: .leading, spacing: 6) {
-                Image(systemName: status == .needsLogin ? "person.crop.circle.badge.exclamationmark" : "calendar")
-                    .font(.system(size: isCompact ? 14 : 20)).foregroundStyle(palette.brand)
+                if status == .noEvents {
+                    LeafyWidgetRestMark(palette: palette, size: isCompact ? 20 : 28, symbol: "calendar")
+                        .font(.system(size: isCompact ? 14 : 20))
+                } else {
+                    Image(systemName: status == .needsLogin ? "person.crop.circle.badge.exclamationmark" : "calendar")
+                        .font(.system(size: isCompact ? 14 : 20)).foregroundStyle(palette.brand)
+                }
                 Text(LeafyWidgetL10n.text(title))
                     .font(.system(size: isCompact ? 11 : 13, weight: .semibold)).foregroundStyle(palette.primary)
                     .lineLimit(isCompact ? 2 : 3)

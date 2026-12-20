@@ -314,7 +314,7 @@ struct GradesView: View {
     private var emptyGradesCard: some View {
         AcademicDetailCard {
             ContentUnavailableView {
-                Label("暂无成绩缓存", systemImage: "list.bullet.rectangle.portrait")
+                LeafyEmptyLabel(title: "暂无成绩缓存", systemImage: "list.bullet.rectangle.portrait")
             } description: {
                 Text(isCustomCampus ? "可以从教务系统导出表格后按模板整理；也可以先只使用课表和考试功能。" : "登录教务系统后可获取最新成绩。")
             } actions: {

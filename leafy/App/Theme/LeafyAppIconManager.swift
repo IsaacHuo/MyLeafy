@@ -21,27 +21,29 @@ enum LeafyAppIconManager {
         customColorHex: String,
         iconPreferenceRaw: String
     ) {
-        let iconPreference = LeafyAppIconAppearancePreference.storedValue(iconPreferenceRaw)
-
-        LeafyWidgetThemeStore.save(preferenceRaw: preferenceRaw, customHex: customColorHex)
+        let store = FestivalStore.shared
+        let current = store.current
+        let choice = current.options.icon ?? LeafyAppIconAppearancePreference.storedValue(iconPreferenceRaw)
+        LeafyWidgetThemeStore.save(preferenceRaw: current.active ? "custom" : preferenceRaw,
+                                   customHex: current.active ? current.hex : customColorHex,
+                                   festival: current.theme, decorations: current.options.decorations)
         WidgetCenter.shared.reloadTimelines(ofKind: LeafyWidgetConstants.widgetKind)
-        applyIconIfNeeded(iconPreference: iconPreference)
-    }
-
-    static func applyIconIfNeeded(
-        iconPreference: LeafyAppIconAppearancePreference
-    ) {
-        guard UIApplication.shared.supportsAlternateIcons else { return }
-
-        let iconName = alternateIconName(iconPreference: iconPreference)
-        guard UIApplication.shared.alternateIconName != iconName else { return }
-
-        UIApplication.shared.setAlternateIconName(iconName) { error in
-            #if DEBUG
-                if let error {
-                    print("Leafy alternate icon update failed: \(error)")
-                }
-            #endif
+        let name = current.active && current.options.icon == nil
+            ? (current.theme == .christmas ? "AppIconChristmas" : "AppIconSpringFestival")
+            : alternateIconName(iconPreference: choice)
+        store.retryIcon = false
+        guard UIApplication.shared.alternateIconName != name else { return }
+        guard UIApplication.shared.supportsAlternateIcons else {
+            store.failure = String(localized: "当前设备无法更换图标，其他外观已保留。")
+            return
+        }
+        UIApplication.shared.setAlternateIconName(name) { error in
+            guard error != nil else { return }
+            Task { @MainActor in
+                guard store.current == current else { return }
+                store.retryIcon = true
+                store.failure = String(localized: "桌面图标未更换，其他外观已保留。")
+            }
         }
     }
 
