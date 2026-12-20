@@ -266,7 +266,7 @@ extension ICloudSyncInfrastructureTests {
         let schema = Schema([Course.self, TimetableCellReminder.self])
         let container = try ModelContainer(
             for: schema,
-            configurations: [.init(schema: schema, isStoredInMemoryOnly: true)]
+            configurations: [.init(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)]
         )
         let course = Course(
             courseName: "Keep",

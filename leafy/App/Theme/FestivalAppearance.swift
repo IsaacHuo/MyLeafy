@@ -51,13 +51,17 @@ struct FestivalAppearance: Equatable {
         guard theme != .standard, let data = defaults.data(forKey: Festival.localKey(theme.key, scope: scope)) else {
             return Self(theme: theme, options: .init())
         }
+        return Self(theme: theme, options: try validatedOptions(data))
+    }
+
+    private static func validatedOptions(_ data: Data) throws -> FestivalOptions {
         let options = try JSONDecoder().decode(FestivalOptions.self, from: data)
         if let name = options.photo {
-            guard name.hasPrefix("festival-"), !name.contains("/"), !name.contains("\\") else {
+            guard name.hasPrefix("festival-"), !name.contains("\0"), !name.contains("/"), !name.contains("\\") else {
                 throw CocoaError(.fileReadCorruptFile)
             }
         }
-        return Self(theme: theme, options: options)
+        return options
     }
 
     static func current(defaults: UserDefaults = .standard, scope: String = "") throws -> Self {
@@ -80,11 +84,10 @@ struct FestivalAppearance: Equatable {
     }
 
     static func festivalReferences(_ filename: String, defaults: UserDefaults = .standard) throws -> Bool {
-        guard filename.hasPrefix("festival-") else { return false }
         for (key, value) in defaults.dictionaryRepresentation() where
             [Festival.christmas.key, Festival.spring.key].contains(where: { key == $0 || key.hasPrefix($0 + ".") }) {
             guard let data = value as? Data else { throw CocoaError(.fileReadCorruptFile) }
-            if try JSONDecoder().decode(FestivalOptions.self, from: data).photo == filename { return true }
+            if try validatedOptions(data).photo == filename { return true }
         }
         return false
     }
