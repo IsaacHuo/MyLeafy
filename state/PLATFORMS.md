@@ -8,11 +8,11 @@ iOS 登录、课表及所有已有本科教务查询在学校门户可达时优�
 
 独立后端负责私有构建及完整归档，本仓负责核对、预发布和生产审批。Android 候选和发布工具位于 scripts/android-release，沿用已验收的同一 APK。离线测试不代表真实部署或签名验收。
 
-## 微信小程序接入（2026-12-05，任务分支）
+## 微信小程序接入
 
-小程序前端在独立仓库维护，测试登录使用现有 ECS 与共用「用户」管理。微信会话和学校身份独立校验。微信合法域名、真实微信登录、北林教务和真机验收分别记录在小程序仓库的 `PROJECT_STATUS.md`。
+[小程序客户端](https://github.com/IsaacHuo/MyLeafy-miniprogram/blob/main/miniprogram/services/service-health.ts)的开发版、体验版和正式版均请求 `https://api.myleafy.space`，并拒绝将 staging 健康响应视为生产可用。登录和本科教务能力由[服务端配置](https://github.com/IsaacHuo/MyLeafy-Backend/blob/main/backend/src/miniprogram-rollout.ts)分别判定。微信会话和学校身份独立校验。
 
-2026-12-06，所有者在微信体验版真机确认学校 HTTP 直连被拦截。本科服务端适配已在校园网使用实际学校会话读取所选学期课表。体验版通过 ECS 获取课表仍待学校接入通道。
+2026-12-06 的体验版真机记录确认学校 HTTP 直连被拦截。当时校园网成功读取课表，北京 ECS 直连超时。这些结果仅对应当时的网络路径。微信登录、教务联调与真机验收进度见[小程序状态记录](https://github.com/IsaacHuo/MyLeafy-miniprogram/blob/main/PROJECT_STATUS.md)。
 
 ## iOS 导出 UI 与课次提醒（2026-11-22，独立分支待验收）
 
