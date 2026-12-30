@@ -62,6 +62,14 @@ cd /opt/myleafy/staging/current/backend
 4. 核对 staging 的网站、API、监控及教务连接。完成验收后手动选择 production，填写相同 commit、site、sha256，填写本仓成功的 staging_run，勾选 accepted。工作流核对该次验收摘要并等待 production Environment 所有者批准。两个环境消费相同归档，跨仓不传递私有源码或 GitHub 令牌。
 5. 上线前核对服务器安装器差异及备份可恢复性。ECS 上的安装器由所有者维护。已验收的归档保留到回滚窗口结束，然后按摘要核对后清理。
 
+### 审批后的自动验收
+
+两端均由 GitHub Actions 通过 Workbench 在主机上执行 `scripts/ecs/activate.py`。核对当前目录、归档内的配置摘要及两个源码版本后，按环境更新现有 MyLeafy 网站、API 和下载域名块。staging 同步私有入口，production 同步 www 重定向与监控路由。全局设置、共享片段、主机探针地址、其他站点和另一环境保留在主机。新增域名或修改共享片段仍需独立运维。部署锁串行化 Caddy 更新，配置一致时跳过重载。
+
+变更前在 `/etc/myleafy/before-<环境>-*` 备份。校验配置、热加载或公网检查失败时恢复本次改动的 Caddy 文件并重载，工作流失败。应用及数据库不自动回退。公网检查比对 API 健康、网站版本、首页、管理深链接、校园页面与原图的归档摘要，并确认匿名管理请求返回 401。staging 另跑隔离冒烟。生产要求 staging 报告包含已通过的公网检查，旧报告需用同一归档重新验收。
+
+生产安装开始后，工作流在验收报告上传后或步骤失败时通过主机 Resend 发送状态和运行链接。收件人文件 `/etc/myleafy/deployment-recipient` 由 root 维护，权限 0600，仅一行邮箱。发信使用 production.monitor.env 中的发件信息，不改变监控收件人。服务商拒收会使工作流失败；主机或 Workbench 不可达时应查 Actions 运行结果。重试前先核实当前部署和邮件状态。
+
 工作流使用独立、仅能访问目标实例的 RAM 身份，配置 `ALIYUN_WORKBENCH_ACCESS_KEY_ID`、`ALIYUN_WORKBENCH_ACCESS_KEY_SECRET`。本机用于初始化的凭据不上传 GitHub。独立 CI 身份可通过 `provision-ci.py --directory PRIVATE_DIRECTORY` 生成权限计划，核对后加 `--apply` 创建并配置 staging/production Secrets；远程执行限定目标 ECS，不创建控制台登录密码。新 AccessKey 首次生效可能短暂延迟，工具只对该明确错误做有限重试，不扩大权限。首次由操作者安装 `/opt/myleafy/install-release.sh`、受保护 env、数据和 Caddy/systemd 配置；备案确认后才建立 `/etc/myleafy/filing-approved`。后续工作流不会创建该标记或修改权威 DNS。
 
 部署按环境使用 flock 串行锁，核验归档 SHA-256、拒绝不安全 tar 路径、校验产物每个文件及源码 SHA，安装锁定生产依赖，然后备份、停服务、迁移、切换 current 和启动。`/health` 与网站 `/release.json` 标记同一源码。失败不自动回退数据库；先检查日志和备份，只有旧代码兼容当前数据库时才恢复上一 current 链接。

@@ -68,7 +68,7 @@ jobs:
           github-token: ${{ github.token }}
       - if: inputs.environment == 'production'
         run: |
-          jq -e '.environment=="staging" and .success==true and .commit==env.RELEASE_COMMIT and .siteCommit==env.SITE_COMMIT and .sha256==env.HASH' acceptance/deployment.json
+          jq -e '.verification.publicChecks==true and .environment=="staging" and .success==true and .commit==env.RELEASE_COMMIT and .siteCommit==env.SITE_COMMIT and .sha256==env.HASH' acceptance/deployment.json
   publish:
     needs: review
     runs-on: ubuntu-24.04
@@ -96,24 +96,47 @@ jobs:
           with os.fdopen(fd,'w') as out:json.dump({'current':'ci','profiles':{'ci':{'mode':'AK','access_key_id':os.environ['WORKBENCH_ACCESS_KEY_ID'],'access_key_secret':os.environ['WORKBENCH_ACCESS_KEY_SECRET']}}},out)
           PY
       - name: Verify the preloaded archive and install the approved bytes
+        id: install
+        shell: bash
         run: |
           remote="/var/tmp/myleafy-verified/$HASH.tar.gz"
-          remote_exec() {
-            python3 scripts/ecs/workbench-safe.py exec -i "$ECS_INSTANCE" -r cn-beijing --timeout 600 -c "$1" -o json
-          }
+          source scripts/ecs/remote.sh
           remote_exec "test -n \"\$(find '$remote' -maxdepth 0 -type f -uid 0 ! -perm /022 -print)\" && echo '$HASH  $remote' | sha256sum -c - >/dev/null && tar -xOf '$remote' ./release-manifest.json | python3 -c 'import json,sys; m=json.load(sys.stdin); sys.exit((m.get(\"commit\"),m.get(\"siteCommit\")) != (\"$RELEASE_COMMIT\",\"$SITE_COMMIT\"))'"
           remote_exec "MYLEAFY_PRODUCTION_ACCEPTED='$RELEASE_COMMIT' bash /opt/myleafy/install-release.sh '$TARGET' '$RELEASE_COMMIT' '$remote' '$HASH'"
+      - name: Synchronize Caddy and verify public release
+        id: verify
+        shell: bash
+        run: |
+          source scripts/ecs/remote.sh
+          code=$(gzip -c scripts/ecs/activate.py | base64 -w0)
+          remote_exec "echo '$code' | base64 -d | gzip -d | python3 - '$TARGET' '$RELEASE_COMMIT' '$SITE_COMMIT'" > verification.json
+          routes=$(jq -er 'select(.publicChecks == true) | if .changed == [] then "unchanged" else .changed | join(",") end' verification.json)
+          echo "routes=$routes" >> "$GITHUB_OUTPUT"
           if [[ "$TARGET" == staging ]]; then
             remote_exec "cd /opt/myleafy/staging/current/backend && /usr/local/bin/node --env-file=/etc/myleafy/staging.env scripts/staging-smoke.mjs"
           fi
           mkdir -p deployment-report
           remote_exec "cat '/opt/myleafy/$TARGET/deployment.json'" |
-            jq -e '.output | fromjson | select(.environment==env.TARGET and .commit==env.RELEASE_COMMIT and .success==true) | {environment,commit,success,siteCommit:env.SITE_COMMIT,sha256:env.HASH}' > deployment-report/deployment.json
+            jq -e --slurpfile checks verification.json 'select(.environment==env.TARGET and .commit==env.RELEASE_COMMIT and .success==true) | {environment,commit,success,siteCommit:env.SITE_COMMIT,sha256:env.HASH,verification:$checks[0]}' > deployment-report/deployment.json
       - uses: actions/upload-artifact@v4
+        id: evidence
         with:
+          overwrite: true
           name: ecs-deployment-${{ inputs.sha256 }}
           path: deployment-report/
           if-no-files-found: error
+      - name: Email production outcome
+        if: always() && inputs.environment == 'production' && steps.install.outcome != 'skipped'
+        shell: bash
+        env:
+          INSTALL: ${{ steps.install.outcome }}
+          CHECKS: ${{ steps.verify.outcome }}
+          EVIDENCE: ${{ steps.evidence.outcome }}
+          ROUTES: ${{ steps.verify.outputs.routes }}
+        run: |
+          source scripts/ecs/remote.sh
+          code=$(gzip -c scripts/ecs/report.mjs | base64 -w0)
+          remote_exec "echo '$code' | base64 -d | gzip -d | /usr/local/bin/node --env-file=/etc/myleafy/production.monitor.env --input-type=module - '$GITHUB_RUN_ID' '$GITHUB_RUN_ATTEMPT' '$RELEASE_COMMIT' '$SITE_COMMIT' '$HASH' '$INSTALL' '$CHECKS' '$EVIDENCE' '$ROUTES'" | grep -Fx accepted
       - name: Remove temporary credentials
         if: always()
         run: python3 -c 'from pathlib import Path; (Path.home()/".workbench/config.json").unlink(missing_ok=True)'
