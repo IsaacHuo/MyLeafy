@@ -1240,6 +1240,9 @@ class HTMLParser {
                                                    maximum: 5)
         let officialWeightedAverage = try officialSummaryValue(in: document, summaryText: summaryText,
                                                                labels: ["加权平均分", "加权均分"], maximum: 100)
+        let arithmeticAverage = try officialSummaryValue(
+            in: document, summaryText: summaryText, labels: ["算术平均分"], maximum: 100, allowsBareValue: true
+        )
         let officialCreditPoint = try officialSummaryValue(
             in: document,
             summaryText: summaryText,
@@ -1266,6 +1269,10 @@ class HTMLParser {
                 let leaf = AcademicHTMLTable.heading(AcademicHTMLTable.value(bottom, at: index))
                 let value = AcademicHTMLTable.decimal(cells[index])
                 guard group != "序号" else { continue }
+                // Optional elective subcategories are blank when the school has no entry.
+                if cells[index].isEmpty, group.contains("选修"), leaf != group, leaf != "总计", leaf != "合计" {
+                    continue
+                }
                 guard let value else { throw HTMLParserError.tableRowsUnparseable("所得学分详情") }
                 let label = group == leaf ? group : group + "/" + leaf
                 rawFields[label] = cells[index]
@@ -1282,9 +1289,13 @@ class HTMLParser {
                 }
             }
             rawFields["所得学分"] = cells[totalColumn]
-            appendOfficialGradeSummaryFields(to: &rawFields, officialGPA: officialGPA,
-                                             officialWeightedAverage: officialWeightedAverage,
-                                             officialCreditPoint: officialCreditPoint)
+            appendOfficialGradeSummaryFields(
+                to: &rawFields,
+                arithmeticAverage: arithmeticAverage,
+                officialGPA: officialGPA,
+                officialWeightedAverage: officialWeightedAverage,
+                officialCreditPoint: officialCreditPoint
+            )
             return GradeCreditSummary(
                 totalCredits: AcademicHTMLTable.decimal(cells[totalColumn])!,
                 requiredCredits: required,
@@ -1300,11 +1311,12 @@ class HTMLParser {
                 syncedAt: Date()
             )
         }
-        guard officialGPA != nil || officialWeightedAverage != nil || officialCreditPoint != nil else {
+        guard arithmeticAverage != nil || officialGPA != nil || officialWeightedAverage != nil || officialCreditPoint !=
+            nil else {
             throw HTMLParserError.tableNotFound("所得学分详情")
         }
         var rawFields: [String: String] = [:]
-        appendOfficialGradeSummaryFields(to: &rawFields, officialGPA: officialGPA,
+        appendOfficialGradeSummaryFields(to: &rawFields, arithmeticAverage: arithmeticAverage, officialGPA: officialGPA,
                                          officialWeightedAverage: officialWeightedAverage,
                                          officialCreditPoint: officialCreditPoint)
         return GradeCreditSummary(totalCredits: 0, requiredCredits: 0, professionalElectiveCredits: 0,
@@ -1329,7 +1341,8 @@ class HTMLParser {
         in document: Document,
         summaryText: String,
         labels: [String],
-        maximum: Double?
+        maximum: Double?,
+        allowsBareValue: Bool = false
     ) throws -> Double? {
         // Only exact table label/value pairs or explicit prose summaries, never ranking-table numbers.
         for row in try document.select("tr").array() {
@@ -1341,8 +1354,9 @@ class HTMLParser {
             }
         }
         let text = normalizedOfficialSummaryLabel(summaryText)
+        let separator = allowsBareValue ? #"(?:为|是|:|：)?"# : #"(?:为|是|:|：)"#
         for label in labels {
-            let pattern = NSRegularExpression.escapedPattern(for: label) + #"\s*(?:为|是|:|：)\s*([0-9]+(?:\.[0-9]+)?)"#
+            let pattern = NSRegularExpression.escapedPattern(for: label) + #"\s*"# + separator + #"\s*([0-9]+(?:\.[0-9]+)?)"#
             if let groups = firstRegexGroups(in: text, pattern: pattern, options: .caseInsensitive),
                let first = groups.first,
                let value = Double(first), maximum.map({ value <= $0 }) ?? true { return value }
@@ -1352,10 +1366,12 @@ class HTMLParser {
 
     private static func appendOfficialGradeSummaryFields(
         to rawFields: inout [String: String],
+        arithmeticAverage: Double?,
         officialGPA: Double?,
         officialWeightedAverage: Double?,
         officialCreditPoint: Double?
     ) {
+        if let arithmeticAverage { rawFields["算术平均分"] = String(arithmeticAverage) }
         if let officialGPA {
             rawFields["官方GPA"] = String(format: "%.4f", officialGPA)
         }

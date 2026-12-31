@@ -138,6 +138,14 @@ struct GradeCreditSummary: Codable, Hashable {
     let rawFields: [String: String]
     var syncedAt: Date? = nil
 
+    var officialArithmeticAverage: Double? {
+        rawFields["算术平均分"].flatMap(Double.init)
+    }
+
+    var officialEarnedCredits: Double? {
+        rawFields["所得学分"] != nil || totalCredits > 0 ? totalCredits : nil
+    }
+
     var hasCreditTotals: Bool {
         rawFields["所得学分"] != nil || totalCredits > 0
             || requiredCredits > 0
@@ -1045,8 +1053,15 @@ enum SchoolDataCache {
         UserDefaults.standard.set(date, forKey: scoped(lastGradeDetailsSyncKey))
     }
 
-    static func saveGradeCreditSummary(_ summary: GradeCreditSummary, notifies: Bool = true) {
-        save(summary.mergedForCache(with: loadGradeCreditSummary()), forKey: gradeCreditSummaryKey)
+    static func saveGradeCreditSummary(
+        _ summary: GradeCreditSummary,
+        fromGradePage: Bool = false,
+        notifies: Bool = true
+    ) {
+        save(
+            fromGradePage ? summary : summary.mergedForCache(with: loadGradeCreditSummary()),
+            forKey: gradeCreditSummaryKey
+        )
         if notifies {
             SchoolDataRefreshNotifier.post(.gradeSupplemental)
         }

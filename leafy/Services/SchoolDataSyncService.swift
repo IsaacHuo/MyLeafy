@@ -108,6 +108,7 @@ enum SchoolDataSyncService {
         var parsedGrades: [Grade]?
         var gradeRankingsToSave: [GradeRankingRecord]?
         var gradeCreditSummaryToSave: GradeCreditSummary?
+        var summaryFromGradePage = false
         var examScheduleToSave: [ExamArrangement]?
         var teachingPlanToSave: [TeachingPlanSection]?
         var trainingProgramToSave: TrainingProgramDocument?
@@ -168,12 +169,15 @@ enum SchoolDataSyncService {
                 progressReporter?(.begin(.processingGrades))
                 let parsed = try HTMLParser.parseGrades(html: html)
                 let rankings = (try? HTMLParser.parseGradeRankings(html: html)) ?? []
-                let creditSummary = try? HTMLParser.parseGradeCreditSummary(html: html)
+                do {
+                    gradeCreditSummaryToSave = try HTMLParser.parseGradeCreditSummary(html: html)
+                    summaryFromGradePage = true
+                } catch {
+                    failedOperationCount += 1
+                    results.append(L10n.text("成绩汇总失败：%@", language: language, error.localizedDescription))
+                }
                 if !rankings.isEmpty {
                     gradeRankingsToSave = rankings
-                }
-                if let creditSummary {
-                    gradeCreditSummaryToSave = creditSummary
                 }
                 parsedGrades = parsed
             } catch {
@@ -201,7 +205,8 @@ enum SchoolDataSyncService {
                     try scope.check()
                     parsed = try HTMLParser.parseGradeRankings(html: html)
                     gradeRankingsToSave = parsed
-                    if let creditSummary = try? HTMLParser.parseGradeCreditSummary(html: html) {
+                    if gradeCreditSummaryToSave == nil,
+                       let creditSummary = try? HTMLParser.parseGradeCreditSummary(html: html) {
                         gradeCreditSummaryToSave = creditSummary
                     }
                 }
@@ -314,7 +319,11 @@ enum SchoolDataSyncService {
             refreshedScopes.insert(.gradeSupplemental)
         }
         if let gradeCreditSummaryToSave {
-            SchoolDataCache.saveGradeCreditSummary(gradeCreditSummaryToSave, notifies: false)
+            SchoolDataCache.saveGradeCreditSummary(
+                gradeCreditSummaryToSave,
+                fromGradePage: summaryFromGradePage,
+                notifies: false
+            )
             refreshedScopes.insert(.gradeSupplemental)
         }
         if let examScheduleToSave {

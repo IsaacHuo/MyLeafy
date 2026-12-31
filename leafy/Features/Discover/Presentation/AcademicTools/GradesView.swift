@@ -203,7 +203,7 @@ struct GradesView: View {
                     openAnalytics?()
                 } label: {
                     AcademicDetailCard {
-                        GradeAnalyticsCard(analytics: gradePresentationSnapshot.analytics)
+                        GradeAnalyticsCard(summary: creditSummary, analytics: gradePresentationSnapshot.analytics)
                     }
                 }
                 .buttonStyle(.plain)
@@ -417,7 +417,7 @@ struct GradesView: View {
         let sourceText: String
         if gradePresentationSnapshot.analytics.officialGPA != nil {
             sourceText = L10n.text(
-                "GPA 使用学校官方数据。分数段、通过率和课程影响为 %@ 基于成绩明细整理。",
+                "概览来自教务系统。分数段和课程影响由 %@ 根据成绩明细整理。",
                 language: leafyLanguage,
                 AppBrand.displayName
             )
@@ -541,7 +541,7 @@ struct GradesView: View {
             progressReporter?(.begin(.processingGrades))
             let newGrades = try HTMLParser.parseGrades(html: htmlData)
             let newRankings = (try? HTMLParser.parseGradeRankings(html: htmlData)) ?? []
-            let parsedCreditSummary = try? HTMLParser.parseGradeCreditSummary(html: htmlData)
+            let summaryResult = Result { try HTMLParser.parseGradeCreditSummary(html: htmlData) }
 
             try await MainActor.run {
                 try scope.check()
@@ -553,12 +553,16 @@ struct GradesView: View {
                 if !newRankings.isEmpty {
                     SchoolDataCache.saveGradeRankings(newRankings)
                 }
-                if let parsedCreditSummary {
-                    creditSummary = parsedCreditSummary
-                    SchoolDataCache.saveGradeCreditSummary(parsedCreditSummary)
+                let message = gradeRefreshMessage(for: refreshSummary)
+                switch summaryResult {
+                case .success(let summary):
+                    SchoolDataCache.saveGradeCreditSummary(summary, fromGradePage: true)
+                    creditSummary = summary
+                    alertMessage = message
+                case .failure(let error):
+                    alertMessage = message + " " + error.localizedDescription
                 }
                 if userInitiated {
-                    alertMessage = gradeRefreshMessage(for: refreshSummary)
                     showAlert = true
                 }
                 isFetching = false
@@ -776,7 +780,34 @@ private struct ManualGradeEditorSheet: View {
     }
 }
 
+private struct OfficialGradeGrid: View {
+    let summary: GradeCreditSummary?
+
+    var body: some View {
+        Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+            GridRow {
+                metric("GPA", summary?.officialGPA)
+                metric("算术平均分", summary?.officialArithmeticAverage)
+            }
+            GridRow {
+                metric("学分积", summary?.officialCreditPoint)
+                metric("所得学分", summary?.officialEarnedCredits)
+            }
+        }
+    }
+
+    private func metric(_ title: String, _ value: Double?) -> some View {
+        GradeMetricTile(
+            title: title,
+            value: value.map { $0.formatted(.number.grouping(.never).precision(.fractionLength(0 ... 4))) } ?? "--",
+            subtitle: value == nil ? "未获取官方值" : "学校官方"
+        )
+    }
+}
+
 private struct GradeAnalyticsCard: View {
+    let summary: GradeCreditSummary?
+
     @Environment(\.leafyLanguage) private var leafyLanguage
 
     let analytics: GradeAnalytics
@@ -800,24 +831,29 @@ private struct GradeAnalyticsCard: View {
                 .background(AppTheme.softFill, in: Capsule())
             }
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) {
-                analyticsItem(
-                    title: "GPA",
-                    value: analytics.displayGPA.map(format) ?? "--",
-                    subtitle: analytics.gpaSourceText
-                )
-                analyticsItem(
-                    title: "加权均分",
-                    value: analytics.displayWeightedAverage.map(format) ?? "--",
-                    subtitle: analytics.weightedAverageSourceText
-                )
-                analyticsItem(title: "总学分", value: format(analytics.totalCredits), subtitle: "有效课程")
-                analyticsItem(
-                    title: "风险课程",
-                    value: "\(analytics.riskCourseCount)",
-                    subtitle: "未通过",
-                    isRisk: analytics.riskCourseCount > 0
-                )
+            if ActiveCampusContext.identity?.isCustom == true {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) {
+                    analyticsItem(
+                        title: "GPA",
+                        value: analytics.displayGPA.map(format) ?? "--",
+                        subtitle: analytics.gpaSourceText
+                    )
+                    analyticsItem(
+                        title: "加权均分",
+                        value: analytics.displayWeightedAverage.map(format) ?? "--",
+                        subtitle: analytics.weightedAverageSourceText
+                    )
+                    analyticsItem(title: "总学分", value: format(analytics.totalCredits), subtitle: "有效课程")
+                    analyticsItem(
+                        title: "风险课程",
+                        value: "\(analytics.riskCourseCount)",
+                        subtitle: "未通过",
+                        isRisk: analytics.riskCourseCount > 0
+                    )
+                }
+
+            } else {
+                OfficialGradeGrid(summary: summary)
             }
         }
         .padding(.vertical, 4)
@@ -962,11 +998,17 @@ struct GradeAnalyticsDetailView: View {
 
     var body: some View {
         AcademicDetailScrollContainer {
-            GradeOverviewCard(
-                analytics: displayedAnalytics,
-                gradeCountingNote: gradeCountingNote
-            )
+            if ActiveCampusContext.identity?.isCustom == true {
+                GradeOverviewCard(
+                    analytics: displayedAnalytics,
+                    gradeCountingNote: gradeCountingNote
+                )
 
+            } else {
+                GradeDetailCard(title: "概览", systemImage: "chart.line.uptrend.xyaxis") {
+                    OfficialGradeGrid(summary: creditSummary)
+                }
+            }
             GradeDetailCard(title: "成绩趋势", systemImage: "chart.xyaxis.line", subtitle: "按有效课程口径计算") {
                 GradeTermTrendChart(termSummaries: displayedAnalytics.termSummaries)
                 GradeScoreDistributionChart(analytics: displayedAnalytics)
@@ -1130,7 +1172,7 @@ struct GradeAnalyticsDetailView: View {
     private var methodologyText: String {
         let officialText = displayedAnalytics.officialGPA == nil
             ? L10n.text("当前缓存没有解析到学校官方 GPA，因此 GPA 暂不展示。", language: leafyLanguage)
-            : L10n.text("页面已解析到学校官方 GPA，GPA 展示只使用官方值。", language: leafyLanguage)
+            : L10n.text("概览仅展示教务系统返回的官方数据。", language: leafyLanguage)
         return officialText + L10n.text(
             " 其他统计为本地估算：学校课程按课程编号区分，同编号补考或重修优先取已通过且分数最高记录；缺少编号的旧记录不跨学期合并。文字等级只用于判断是否通过和计算学分，不换算成分数。",
             language: leafyLanguage
@@ -1277,7 +1319,7 @@ struct GradeAnalyticsDetailView: View {
 
     @MainActor
     private func generateSharePreview() {
-        let content = GradeSummaryShareCard(analytics: displayedAnalytics)
+        let content = GradeSummaryShareCard(analytics: displayedAnalytics, summary: creditSummary)
             .frame(width: 390)
             .padding(18)
             .background(
@@ -2181,6 +2223,7 @@ private struct RankingAnalysisCard: View {
 
 private struct GradeSummaryShareCard: View {
     let analytics: GradeAnalytics
+    let summary: GradeCreditSummary?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -2198,20 +2241,33 @@ private struct GradeSummaryShareCard: View {
                     .foregroundStyle(AppTheme.accent)
             }
 
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) {
-                shareMetric("GPA", analytics.displayGPA.map(format) ?? "--", analytics.gpaSourceText)
-                shareMetric(
-                    "均分",
-                    analytics.displayWeightedAverage.map(format) ?? "--",
-                    analytics.weightedAverageSourceText
-                )
-                shareMetric("学分", creditFormat(analytics.totalCredits), "\(creditFormat(analytics.passedCredits)) 已通过")
-                shareMetric("通过率", analytics.passRate.map(percent) ?? "--", "\(analytics.effectiveCourseCount) 门有效课")
-            }
+            if ActiveCampusContext.identity?.isCustom == true {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) {
+                    shareMetric("GPA", analytics.displayGPA.map(format) ?? "--", analytics.gpaSourceText)
+                    shareMetric(
+                        "均分",
+                        analytics.displayWeightedAverage.map(format) ?? "--",
+                        analytics.weightedAverageSourceText
+                    )
+                    shareMetric(
+                        "学分",
+                        creditFormat(analytics.totalCredits),
+                        "\(creditFormat(analytics.passedCredits)) 已通过"
+                    )
+                    shareMetric(
+                        "通过率",
+                        analytics.passRate.map(percent) ?? "--",
+                        "\(analytics.effectiveCourseCount) 门有效课"
+                    )
+                }
 
-            Text("GPA 只使用学校官方数据；没有解析到官方值时不展示 GPA。")
-                .font(.system(size: 11))
-                .foregroundStyle(AppTheme.secondaryText)
+                Text("GPA 只使用学校官方数据；没有解析到官方值时不展示 GPA。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(AppTheme.secondaryText)
+
+            } else {
+                OfficialGradeGrid(summary: summary)
+            }
         }
         .padding(18)
         .background(AppTheme.cardBackground, in: RoundedRectangle(cornerRadius: AppRadius.large, style: .continuous))

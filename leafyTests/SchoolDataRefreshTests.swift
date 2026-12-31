@@ -10,6 +10,19 @@ final class SchoolDataRefreshTests: XCTestCase {
         super.tearDown()
     }
 
+    @MainActor
+    func testGradePageReplacesOldMetricsAndPersistsArithmeticAverage() throws {
+        activateTemporaryIdentity()
+        SchoolDataCache.saveGradeCreditSummary(sampleCreditSummary())
+        let fresh = try HTMLParser.parseGradeCreditSummary(html: "<p>算术平均分87.25</p>")
+        SchoolDataCache.saveGradeCreditSummary(fresh, fromGradePage: true)
+        let restored = try XCTUnwrap(SchoolDataCache.loadGradeCreditSummary())
+        XCTAssertEqual(restored.officialArithmeticAverage, 87.25)
+        XCTAssertNil(restored.officialGPA)
+        XCTAssertNil(restored.officialEarnedCredits)
+        XCTAssertNil(restored.officialCreditPoint)
+    }
+
     func testRefreshEventMatchesExplicitAndAllScopes() {
         let event = SchoolDataRefreshEvent([.grades, .exams])
 

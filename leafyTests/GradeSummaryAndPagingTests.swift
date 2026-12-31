@@ -13,6 +13,7 @@ final class GradeSummaryAndPagingTests: XCTestCase {
         """)
         XCTAssertEqual(summary.officialGPA, 2.62)
         XCTAssertEqual(summary.officialCreditPoint, 76.92)
+        XCTAssertEqual(summary.officialArithmeticAverage, 79.42)
         XCTAssertNil(summary.officialWeightedAverage)
     }
 
@@ -40,14 +41,54 @@ final class GradeSummaryAndPagingTests: XCTestCase {
         XCTAssertEqual(summary.officialGPA, 3.42)
     }
 
+    func testOfficialOverviewWithEmptyElectiveCells() throws {
+        let html = """
+        <!-- 平均学分绩点（GPA）为1.23 -->
+        在本查询时间段，该生的学分积为85.63,班级排名第1名。
+        <br/>平均学分绩点（GPA）为3.21，算术平均分87.25
+        <br/>所得学分详情：
+        <table id="dataList"><tr>
+        <th rowspan="2">序号</th><th rowspan="2">所得学分</th><th rowspan="2">必修学分</th>
+        <th colspan="3">专业选修学分</th><th colspan="3">公共选修课</th></tr>
+        <tr><th>总计</th><th>本专业</th><th>外专业</th><th>总计</th><th>类别甲</th><th>类别乙</th></tr>
+        <tr><td>1</td><td>123</td><td>112</td><td>3</td><td>3</td><td></td>
+        <td>8</td><td>&nbsp;</td><td>0</td></tr></table>
+        """
+        let summary = try HTMLParser.parseGradeCreditSummary(html: html)
+        XCTAssertEqual(summary.officialGPA, 3.21)
+        XCTAssertEqual(summary.officialArithmeticAverage, 87.25)
+        XCTAssertEqual(summary.officialCreditPoint, 85.63)
+        XCTAssertEqual(summary.officialEarnedCredits, 123)
+        XCTAssertNil(summary.officialWeightedAverage)
+        XCTAssertNil(summary.rawFields["专业选修学分/外专业"])
+        XCTAssertEqual(summary.publicMissingBucketNames, ["类别乙"])
+        let zero = try HTMLParser.parseGradeCreditSummary(html: html.replacingOccurrences(of: "123", with: "0"))
+        XCTAssertEqual(zero.officialEarnedCredits, 0)
+    }
+
+    func testArithmeticAndWeightedAveragesRemainIndependent() throws {
+        let summary = try HTMLParser.parseGradeCreditSummary(html: "<p>算术平均分：0，加权均分为83.21</p>")
+        XCTAssertEqual(summary.officialArithmeticAverage, 0)
+        XCTAssertEqual(summary.officialWeightedAverage, 83.21)
+        XCTAssertNil(summary.officialEarnedCredits)
+        XCTAssertNil(summary.officialGPA)
+    }
+
     func testLocallySuppliedGradeDocument() throws {
         guard let path = ProcessInfo.processInfo.environment["LEAFY_GRADE_HTML_PATH"] else {
             throw XCTSkip("Supply a local grade document for attachment verification.")
         }
         let html = try String(contentsOfFile: path, encoding: .utf8)
         let summary = try HTMLParser.parseGradeCreditSummary(html: html)
-        XCTAssertEqual(summary.officialGPA, 2.62)
-        XCTAssertEqual(summary.officialCreditPoint, 76.92)
+        let environment = ProcessInfo.processInfo.environment
+        XCTAssertEqual(summary.officialGPA, environment["LEAFY_GRADE_GPA"].flatMap(Double.init) ?? 2.62)
+        XCTAssertEqual(summary.officialCreditPoint, environment["LEAFY_GRADE_POINT"].flatMap(Double.init) ?? 76.92)
+        if let average = environment["LEAFY_GRADE_AVERAGE"].flatMap(Double.init) {
+            XCTAssertEqual(summary.officialArithmeticAverage, average)
+        }
+        if let credits = environment["LEAFY_GRADE_CREDITS"].flatMap(Double.init) {
+            XCTAssertEqual(summary.officialEarnedCredits, credits)
+        }
         XCTAssertNil(summary.officialWeightedAverage)
     }
 
