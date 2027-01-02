@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C33000000000000000000001 = {isa = PBXBuildFile; productRef = C33000000000000000000002; };
 		1119CC242F977338002A7E20 /* SwiftSoup in Frameworks */ = {isa = PBXBuildFile; productRef = 1119CC232F977338002A7E20 /* SwiftSoup */; };
 		A1B2C3D4E5F6000000000001 /* LeafyWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000002 /* LeafyWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F00D00000000000000000001 /* LeafyShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F00D00000000000000000002 /* LeafyShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -132,6 +133,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1119CC242F977338002A7E20 /* SwiftSoup in Frameworks */,
+				C33000000000000000000001,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -208,6 +210,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				C33000000000000000000005,
 				A1B2C3D4E5F600000000000B /* PBXTargetDependency */,
 				F00D0000000000000000000B /* PBXTargetDependency */,
 			);
@@ -218,6 +221,7 @@
 			);
 			name = Leafy;
 			packageProductDependencies = (
+				C33000000000000000000002,
 				1119CC232F977338002A7E20 /* SwiftSoup */,
 			);
 			productName = Leafy;
@@ -340,6 +344,7 @@
 			mainGroup = 1119CC032F976BA0002A7E20;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				C33000000000000000000003,
 				1119CC222F977338002A7E20 /* XCRemoteSwiftPackageReference "SwiftSoup" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -418,6 +423,7 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		C33000000000000000000005 = {isa = PBXTargetDependency; productRef = C33000000000000000000004; };
 		A1B2C3D4E5F600000000000B /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = A1B2C3D4E5F6000000000009 /* LeafyWidgetExtension */;
@@ -589,7 +595,7 @@
 					"@executable_path/Frameworks",
 				);
 				LEAFY_CLOUDKIT_ENVIRONMENT = Development;
-				MARKETING_VERSION = 3.2.11;
+				MARKETING_VERSION = 3.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.isaachuo.leafy;
 				PRODUCT_NAME = Leafy;
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -631,7 +637,7 @@
 					"@executable_path/Frameworks",
 				);
 				LEAFY_CLOUDKIT_ENVIRONMENT = Production;
-				MARKETING_VERSION = 3.2.11;
+				MARKETING_VERSION = 3.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.isaachuo.leafy;
 				PRODUCT_NAME = Leafy;
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -662,7 +668,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 3.2.11;
+				MARKETING_VERSION = 3.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.isaachuo.leafy.leafy-widget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -693,7 +699,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 3.2.11;
+				MARKETING_VERSION = 3.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.isaachuo.leafy.leafy-widget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -774,7 +780,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 3.2.11;
+				MARKETING_VERSION = 3.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.isaachuo.leafy.share-extension";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -805,7 +811,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 3.2.11;
+				MARKETING_VERSION = 3.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.isaachuo.leafy.share-extension";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -870,6 +876,7 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		C33000000000000000000003 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/edwardsanchez/sf-giant.git"; requirement = {kind = exactVersion; version = 1.3.0; }; };
 		1119CC222F977338002A7E20 /* XCRemoteSwiftPackageReference "SwiftSoup" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/scinfu/SwiftSoup.git";
@@ -881,6 +888,8 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		C33000000000000000000002 = {isa = XCSwiftPackageProductDependency; package = C33000000000000000000003; productName = SFGiant; };
+		C33000000000000000000004 = {isa = XCSwiftPackageProductDependency; package = C33000000000000000000003; productName = "plugin:SFGiantBaker"; };
 		1119CC232F977338002A7E20 /* SwiftSoup */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 1119CC222F977338002A7E20 /* XCRemoteSwiftPackageReference "SwiftSoup" */;

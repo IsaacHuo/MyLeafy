@@ -1,6 +1,9 @@
+import Combine
 import SwiftData
 import SwiftSoup
 import SwiftUI
+import TipKit
+import WidgetKit
 import OSLog
 import UIKit
 
@@ -116,7 +119,14 @@ struct TimetableView: View {
     @State private var settledDisplayMode = TimetableDisplayMode.week
     @State private var timetableViewportSize: CGSize = .zero
 
-    @AppStorage("hasSeenTimetableOnboarding") private var hasSeenTimetableOnboarding = false
+    @AppStorage("timetableVisits330") private var visits = 0
+    @State private var widgetMissing = false
+    @State private var offerHints = UserDefaults.standard.bool(forKey: "introduction330")
+    @Namespace private var courseNamespace
+    @State private var sourceID: String?
+    @State private var scrollRequest: Int? = 1
+    @State private var highlightedID: String?
+    @State private var minute = Date()
     @AppStorage("timetableHidesWeekends") private var timetableHidesWeekends = false
     @AppStorage(TimetableCurrentTimeIndicatorPreference.isEnabledKey)
     private var timetableCurrentTimeIndicatorIsEnabled = TimetableCurrentTimeIndicatorPreference.defaultIsEnabled
@@ -314,6 +324,26 @@ struct TimetableView: View {
                     customCampusEmptyState
                         .padding(.horizontal, AppSpacing.page)
                 } else {
+                    if lastFailureMessage != nil && !isCustomCampus && !isFetching {
+                        HStack {
+                            Label(
+                                lastSyncAt
+                                    .map { "上次同步 " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "同步未完成",
+                                systemImage: "exclamationmark.triangle"
+                            )
+                            .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("重试") { Task { await refreshTimetableFromGesture() } }.disabled(!canRefreshTimetable)
+                        }.font(.footnote).padding(.horizontal)
+                    } else if offerHints && !courses.isEmpty && isTimetableInteractivelyLaidOut {
+                        if visits >= 3 && widgetMissing {
+                            TipView(CampusHint(feature: .widget)).padding(.horizontal)
+                        }
+                        else if courseNotes.isEmpty && occurrenceNotes.isEmpty && courseReminderSettings
+                            .isEmpty && !isCustomCampus {
+                            TipView(CampusHint(feature: .course)).padding(.horizontal)
+                        }
+                    }
                     timetableContent
                 }
             }
@@ -376,7 +406,19 @@ struct TimetableView: View {
                 await initializeTimetableIfNeeded()
                 await maintainTimetableWeatherPreview()
             }
-            .onAppear(perform: handleAppear)
+            .onAppear { visits += 1; handleAppear() }
+            .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { minute = $0 }
+            .task(id: visits) {
+                guard visits >= 3, offerHints else { return }
+                WidgetCenter.shared.getCurrentConfigurations { result in
+                    guard case let .success(widgets) = result else { return }
+                    let installed = widgets.contains { $0.kind == LeafyWidgetConstants.widgetKind }
+                    Task { @MainActor in
+                        widgetMissing = !installed
+                        if installed { CampusHint.used(.widget) }
+                    }
+                }
+            }
             .onChange(of: scenePhase) { _, newPhase in
                 handleScenePhaseChange(newPhase)
             }
@@ -463,8 +505,11 @@ struct TimetableView: View {
 
     private var rootSheets: some View {
         rootLifecycle
-            .leafySheet(item: $selectedCourseContext) { context in
+            .leafySheet(item: $selectedCourseContext, onDismiss: { sourceID = nil }) { context in
                 CourseDetailSheet(context: context)
+                    .presentationDragIndicator(.visible)
+                    .presentationContentInteraction(.resizes)
+                    .modifier(CourseZoomDestination(source: sourceID, namespace: courseNamespace))
                     .presentationDetents([.medium, .large])
             }
             .leafySheet(item: $selectedCellReminderContext) { context in
@@ -525,19 +570,6 @@ struct TimetableView: View {
                 )
                 .presentationDetents([.medium, .large])
             }
-            .popover(isPresented: $isWeekPickerPresented, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
-                TimetableWeekPickerPanel(
-                    model: academicYearMenuModel,
-                    selectedDate: selectedTimelineDate,
-                    referenceDate: Date(),
-                    overviewSnapshot: selectedTimeScopeSnapshot,
-                    onSelect: selectTimetableWeek
-                )
-                .frame(idealWidth: 420, idealHeight: 520)
-                .leafyModalSurface()
-                .presentationDetents([.medium, .large])
-                .presentationCompactAdaptation(.sheet)
-            }
     }
 
     private var rootAlerts: some View {
@@ -553,13 +585,6 @@ struct TimetableView: View {
                 Button("保留当前数据", role: .cancel) { emptyResultIdentity = nil }
             } message: {
                 Text(alertMessage)
-            }
-            .alert("欢迎使用 \(AppBrand.displayName)", isPresented: onboardingAlertBinding) {
-                Button("知道了", role: .cancel) {
-                    hasSeenTimetableOnboarding = true
-                }
-            } message: {
-                Text(onboardingMessage)
             }
             .alert(item: $courseNotePreview) { preview in
                 Alert(
@@ -584,21 +609,6 @@ struct TimetableView: View {
             .academicOperationProgress(progressController)
     }
 
-    private var onboardingAlertBinding: Binding<Bool> {
-        Binding(
-            get: { networkManager.hasCachedIdentity && isTimetableInteractivelyLaidOut && !hasSeenTimetableOnboarding },
-            set: { if !$0 { hasSeenTimetableOnboarding = true } }
-        )
-    }
-
-    private var onboardingMessage: String {
-        if isCustomCampus {
-            return "可从时间视图设置学期和第一周的星期一。课表固定为 20 周，成绩和考试可手动导入；在我的页可选择开启 iCloud 同步。"
-        }
-        return "可从时间视图调整学期和第一周的星期一。课表固定为 20 周；刷新会替换课程，保留你写的备注和个人日程。离线时仍可查看，在我的页可选择开启 iCloud 同步。"
-    }
-
-    @MainActor
     private func initializeTimetableIfNeeded() async {
         guard !hasInitializedTimetable else { return }
         let scope = CampusOperationScope()
@@ -1262,6 +1272,19 @@ struct TimetableView: View {
                 .foregroundStyle(AppTheme.accentEmphasis(for: themeColorPreference))
         }
         .accessibilityLabel(weekPickerAccessibilityLabel)
+        .popover(isPresented: $isWeekPickerPresented, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+            TimetableWeekPickerPanel(
+                model: academicYearMenuModel,
+                selectedDate: selectedTimelineDate,
+                referenceDate: Date(),
+                overviewSnapshot: selectedTimeScopeSnapshot,
+                onSelect: selectTimetableWeek
+            )
+            .frame(idealWidth: 420, idealHeight: 520)
+            .leafyModalSurface()
+            .presentationDetents([.medium, .large])
+            .presentationCompactAdaptation(.sheet)
+        }
         .accessibilityHint("选择要查看的教学周或假期")
     }
 
@@ -1346,7 +1369,7 @@ struct TimetableView: View {
     @ViewBuilder
     private var toolbarRefreshButton: some View {
         if isFetching {
-            ProgressView()
+            SyncIndicator()
         } else {
             Button {
                 if isCustomCampus {
@@ -1472,7 +1495,7 @@ struct TimetableView: View {
         metrics: TimetableLayoutMetrics
     ) -> some View {
         let viewportWidth = max(metrics.containerWidth - axisWidth - AppSpacing.micro, 1)
-        let now = Date()
+        let now = minute
         let currentTimeY = TimetableCurrentTimePosition.yPosition(for: now, metrics: metrics)
         let todayOrdinal = continuousRenderWindow.days.first { preparedDay in
             UserTimetableSettings.calendar.isDate(preparedDay.date, inSameDayAs: now)
@@ -1488,7 +1511,7 @@ struct TimetableView: View {
             rowSpacing: metrics.rowSpacing,
             allowsVerticalScroll: metrics.allowsVerticalScroll,
             currentWeek: .constant(1),
-            scrollToWeek: .constant(nil),
+            scrollToWeek: $scrollRequest,
             isAwayFromCurrentWeek: .constant(false),
             verticalOffset: viewportVerticalOffsetBinding,
             containerID: "continuous-zoom-timetable",
@@ -1587,9 +1610,84 @@ struct TimetableView: View {
             }
         )
         .frame(width: metrics.containerWidth, height: metrics.containerHeight, alignment: .topLeading)
+        .overlay(alignment: .bottom) {
+            TimetableContinuousViewportReader(
+                controller: continuousViewport,
+                viewportWidth: viewportWidth,
+                hidesWeekends: timetableHidesWeekends,
+                gutter: metrics.daySpacing
+            ) { visual in
+                if !visual.isInteractionActive, let ordinal = todayOrdinal,
+                   let payload = continuousDayPayloads.first(where: { $0.preparedDay.ordinal == ordinal }) {
+                    let lane = visual.geometry.laneFrame(ordinal: ordinal, dayOfWeek: payload.preparedDay.dayOfWeek)
+                    if lane.width > 2, lane.midX >= 0, lane.midX <= viewportWidth {
+                        TimelineView(.everyMinute) { tick in
+                            nextCourseHint(payload.conflictContent, now: tick.date, width: lane.width, metrics: metrics)
+                        }
+                    }
+                }
+            }
+        }
+        .task(id: highlightedID) {
+            guard highlightedID != nil else { return }
+            do { try await Task.sleep(for: .seconds(1.4)) } catch { return }
+            highlightedID = nil
+        }
         .padding(.horizontal, metrics.horizontalPadding)
         .transaction { transaction in
             transaction.animation = nil
+        }
+    }
+
+    @ViewBuilder
+    private func nextCourseHint(
+        _ content: TimetableConflictDayContent,
+        now: Date,
+        width: CGFloat,
+        metrics: TimetableLayoutMetrics
+    ) -> some View {
+        let next = content.items.values
+            .filter { isCourseConflictItem($0) && $0.interval.start > now.timeIntervalSinceReferenceDate }.sorted {
+                ($0.interval.start, $0.id) < ($1.interval.start, $1.id)
+            }
+        if let first = next.first {
+            let tied = Array(next.prefix { $0.interval.start == first.interval.start })
+            let block = content.layout.blocks.first { $0.id == first.id }
+            let boxes = TimetableConflictGeometry.rects(segments: block?.segments ?? [], width: width, metrics: metrics)
+            let region = TimetableConflictGeometry.textRegion(in: boxes, minimumHeight: 28 * leafyControlScale)
+            let visibleHeight = metrics.containerHeight - headerHeight
+            let y = continuousViewport.verticalOffset
+            let time = TimetableClock.formatter(DateFormatters.timeOnly)
+                .string(from: Date(timeIntervalSinceReferenceDate: first.interval.start))
+            let fits = region.map { box in
+                box.minY >= y && box.maxY <= y + visibleHeight && box.height > 100 * leafyControlScale &&
+                    box
+                    .width > 65 * leafyControlScale && CGFloat(max(first.location.count, first.agenda.title.count)) *
+                    11 * leafyControlScale <= box.width - 8
+            } ?? false
+            if !fits || tied.count > 1 {
+                Button {
+                    if tied.count > 1 || region == nil {
+                        selectedConflictSelection = .init(id: first.id, date: first.agenda.date, items: tied)
+                    } else if let region {
+                        continuousViewport.verticalOffset = max(0, region.midY - visibleHeight * 0.45)
+                        scrollRequest = 1
+                        highlightedID = first.id
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: tied.count > 1 ? "square.stack" : "scope").foregroundStyle(AppTheme.accent)
+                        Text("下一节 · \(time)").monospacedDigit().fixedSize()
+                        Text(tied.count > 1 ? "\(tied.count) 门课程重叠" : first.agenda.title).lineLimit(1)
+                        if tied.count == 1 && !first.location.isEmpty {
+                            Text(first.location).bold().lineLimit(2).layoutPriority(1)
+                        }
+                    }.font(.subheadline).padding(.horizontal, 14).frame(minHeight: 44)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+                        .shadow(color: .black.opacity(0.09), radius: 5, y: 2)
+                }.buttonStyle(.plain).padding(.horizontal, 8).padding(.bottom, 4)
+                    .offset(y: (region?.midY ?? 0) - y > visibleHeight - 60 ? -max(0, visibleHeight - 62) : 0)
+            }
         }
     }
 
@@ -1768,6 +1866,9 @@ struct TimetableView: View {
 
             let content = preparedPayload?.conflictContent
                 ?? conflictDayCache.content(metadata: metadata, snapshot: gridSnapshot, totalClasses: totalClasses)
+            let nextStart = metadata.isToday ? content.items.values.filter {
+                isCourseConflictItem($0) && $0.interval.start > minute.timeIntervalSinceReferenceDate
+            }.map(\.interval.start).min() : nil
             ForEach(content.layout.blocks) { block in
                 if let item = content.items[block.id] {
                     let rects = TimetableConflictGeometry.rects(
@@ -1781,17 +1882,24 @@ struct TimetableView: View {
                         width: width,
                         height: metrics.gridHeight,
                         background: conflictBlockBackground(item),
-                        isTodayCourse: metadata.isToday && isCourseConflictItem(item)
+                        isTodayCourse: metadata.isToday && isCourseConflictItem(item),
+                        isNext: item.interval.start == nextStart && isCourseConflictItem(item),
+                        emphasis: highlightedID == item.id, namespace: courseNamespace
                     )
-                    .onTapGesture { handleConflictItemTap(item.agenda) }
+                    .onTapGesture {
+                        if isCourseConflictItem(item) { sourceID = item.id }
+                        handleConflictItemTap(item.agenda)
+                    }
                     .onLongPressGesture {
                         if case .course(let course) = item.agenda.kind {
                             courseNotePreview = CourseNotePreview(courseName: course.displayCourseName, note: item.note)
                         }
                     }
+                    .transition(accessibilityReduceMotion ? .opacity : .scale(scale: 0.94).combined(with: .opacity))
                     .accessibilityAddTraits(.isButton)
                 }
             }
+            .animation(accessibilityReduceMotion ? nil : .easeOut(duration: 0.2), value: content.layout.blocks.count)
             ForEach(content.layout.groups) { group in
                 let segment = TimetableConflictSegment(start: group.start, end: group.end, leading: 0, trailing: 1)
                 if let rect = TimetableConflictGeometry.rects(segments: [segment], width: width, metrics: metrics)
@@ -2092,7 +2200,7 @@ struct TimetableView: View {
             }
             return colorScheme == .dark ? AppTheme.accent.opacity(0.18) : AppTheme.accentSoft.opacity(0.38)
         }
-        return AppTheme.cardBackground.opacity(usesCustomTimetableBackground ? 0.48 : 0.36)
+        return AppTheme.cardBackground.opacity(usesCustomTimetableBackground ? 0.32 : 0.18)
     }
 
     private var unauthenticatedState: some View {
@@ -2106,7 +2214,7 @@ struct TimetableView: View {
 
     private var customCampusEmptyState: some View {
         ContentUnavailableView {
-            Label("暂无课表", systemImage: "calendar")
+            VStack { ForestSprout().frame(width: 68, height: 68); Text("暂无课表").font(.headline) }
         } description: {
             Text("添加课程或导入文件后显示。")
         } actions: {

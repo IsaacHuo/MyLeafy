@@ -1,6 +1,7 @@
 import Combine
 import QuickLook
 import SwiftUI
+import TipKit
 import SwiftData
 import UniformTypeIdentifiers
 import SafariServices
@@ -25,31 +26,32 @@ struct ExamScheduleView: View {
     var body: some View {
         AcademicDetailScrollContainer {
             AcademicDetailSectionHeader(title: "考试安排")
+            if exams.contains(where: { $0.timetableProjection != nil }) {
+                TipView(CampusHint(feature: .exam))
+            }
 
             if isLoading, exams.isEmpty {
-                examStatusCard {
-                    HStack(spacing: AppSpacing.compact) {
-                        ProgressView()
-                        Text("正在拉取考试安排")
-                            .leafySubheadline()
-                            .foregroundStyle(AppTheme.secondaryText)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .center)
-                }
+                AcademicLoadingRows(title: "正在拉取考试安排")
             }
 
             if let errorMessage {
                 examStatusCard {
-                    Text(errorMessage)
-                        .leafyBody()
-                        .foregroundStyle(.red)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label(errorMessage, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                        if !exams.isEmpty, let date = SchoolDataCache.lastSyncDate(for: .examSchedule) {
+                            Text("上次同步 \(date.formatted(date: .abbreviated, time: .shortened))").font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if !isCustomCampus {
+                            Button("重试") { Task { await loadExams(userInitiated: true) }}.disabled(isLoading) }
+                    }
                 }
             }
 
             if exams.isEmpty, !isLoading, errorMessage == nil {
                 examStatusCard {
                     ContentUnavailableView {
-                        Label("暂无考试安排", systemImage: "doc.text.magnifyingglass")
+                        Label("暂无考试安排", systemImage: "calendar").symbolRenderingMode(.multicolor)
                     } description: {
                         Text(isCustomCampus ? "手动添加或导入考试后，会显示在考试安排和课表考试提示中。" : "登录教务系统后可获取考试安排。")
                     } actions: {

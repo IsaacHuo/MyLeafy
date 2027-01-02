@@ -235,14 +235,30 @@ struct TimetableConflictBlockView: View {
     let height: CGFloat
     let background: Color
     let isTodayCourse: Bool
+    let isNext: Bool
+    let emphasis: Bool
+    let namespace: Namespace.ID
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         let shape = TimetableConflictShape(rects: rects)
         ZStack(alignment: .topLeading) {
             shape.fill(background)
+            if emphasis { shape.fill(AppTheme.accent.opacity(0.22)) }
+            if isTodayCourse, let box = rects.last {
+                TimelineView(.everyMinute) { tick in
+                    let instant = tick.date.timeIntervalSinceReferenceDate
+                    if instant >= item.interval.start && instant < item.interval.end {
+                        let fraction = (instant - item.interval.start) / (item.interval.end - item.interval.start)
+                        Capsule().fill(AppTheme.accentEmphasis(for: theme))
+                            .frame(width: max(3, (box.width - 8) * fraction), height: 3)
+                            .offset(x: box.minX + 4, y: box.maxY - 5)
+                    }
+                }
+            }
             shape.stroke(
-                isTodayCourse ? AppTheme.accentEmphasis(for: theme) : AppTheme.separator,
-                lineWidth: isTodayCourse ? 1.5 : 0.7
+                isNext || emphasis ? AppTheme.accentEmphasis(for: theme) : AppTheme.separator,
+                lineWidth: emphasis ? 2.5 : (isNext ? 1.6 : 0.5)
             )
             let primaryRegion = TimetableConflictGeometry.textRegion(in: rects, minimumHeight: 28 * scale)
             ForEach(Array(rects.enumerated()), id: \.offset) { _, box in
@@ -256,6 +272,11 @@ struct TimetableConflictBlockView: View {
                 }
             }
             if let region = primaryRegion {
+                if #available(iOS 18,*), !reduced, case .course = item.agenda.kind {
+                    Color.clear.frame(width: region.width, height: region.height)
+                        .matchedTransitionSource(id: item.id, in: namespace)
+                        .offset(x: region.minX, y: region.minY).allowsHitTesting(false)
+                }
                 blockText(region: region)
                     .frame(
                         width: max(region.width - 8 * scale, 1),
@@ -267,6 +288,7 @@ struct TimetableConflictBlockView: View {
             }
         }
         .frame(width: width, height: height, alignment: .topLeading)
+        .opacity(isTodayCourse && item.interval.end <= Date().timeIntervalSinceReferenceDate ? 0.76 : 1)
         .contentShape(shape)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([
@@ -301,13 +323,16 @@ struct TimetableConflictBlockView: View {
                         .accessibilityHidden(true)
                 }
                 Text(item.agenda.title)
-                    .font(.system(size: 10.5 * scale, weight: .semibold))
+                    .font(.system(size: 11 * scale, weight: isNext ? .bold : .semibold))
                     .foregroundStyle(AppTheme.primaryText)
                     .lineLimit(titleLines)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if availableHeight > 48 * scale {
-                if let note = item.note, !note.isEmpty {
+                if isTodayCourse && !item.location.isEmpty {
+                    Text(item.location).font(.system(size: 10 * scale, weight: .semibold)).lineLimit(2)
+                    if availableHeight > 110 * scale, let note = item.note { Text(note).font(.caption2).lineLimit(1) }
+                } else if let note = item.note, !note.isEmpty {
                     Text(note).font(.system(size: 9.5 * scale, weight: .medium))
                         .foregroundStyle(AppTheme.primaryText).lineLimit(2)
                 } else if !item.location.isEmpty {

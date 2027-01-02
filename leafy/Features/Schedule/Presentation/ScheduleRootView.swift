@@ -3,6 +3,7 @@ import PhotosUI
 import QuickLook
 import SwiftData
 import SwiftUI
+import TipKit
 import UniformTypeIdentifiers
 import UIKit
 
@@ -867,12 +868,17 @@ struct ScheduleMemoFeedView: View {
         return LazyVStack(spacing: AppSpacing.card) {
             filterSummary
             if visibleItems.isEmpty {
-                ContentUnavailableView(
-                    searchText.isEmpty ? "还没有随记" : "没有找到随记",
-                    systemImage: searchText.isEmpty ? "square.and.pencil" : "magnifyingglass",
-                    description: Text(searchText.isEmpty ? "在下方快速记下一句话、一个想法或一张图片。" : "试试清除筛选或换一个关键词。")
-                )
-                .padding(.top, 72)
+                if searchText.isEmpty && memos.isEmpty {
+                    ForestSprout().frame(width: 70, height: 70).padding(.top, 40)
+                    TipView(CampusHint(feature: .memo))
+                    Text("还没有随记").font(.headline)
+                } else {
+                    ContentUnavailableView(
+                        "没有找到随记",
+                        systemImage: "magnifyingglass",
+                        description: Text("试试清除筛选或换一个关键词。")
+                    )
+                }
             } else {
                 ForEach(visibleItems) { item in
                     switch item {
@@ -2677,6 +2683,7 @@ private struct ScheduleMemoComposer: View {
                 ))
             }
             try ScheduleMemoPersistence.insert(memo, resources: resources, in: modelContext)
+            CampusHint.used(.memo)
             text = ""
             speechBase = ""
             photoItems = []

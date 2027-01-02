@@ -1,8 +1,10 @@
 import SafariServices
 import SwiftUI
+import SFGiant
 
 struct TeachingCultivationSectionView: View {
     let openRoute: (AcademicDetailRoute) -> Void
+    @State private var exams: [ExamArrangement] = []
 
     private var isCustomCampus: Bool {
         ActiveCampusContext.identity?.isCustom == true
@@ -20,13 +22,22 @@ struct TeachingCultivationSectionView: View {
                 openRoute(.grades)
             }
 
-            ToolEntryCard(
-                title: "考试安排",
-                subtitle: isCustomCampus ? "手动添加或导入考试时间和地点" : "查看考试时间和地点",
-                icon: "calendar.badge.clock"
-            ) {
-                openRoute(.examSchedule)
+            TimelineView(.everyMinute) { tick in
+                let today = exams.contains { exam in
+                    guard let start = exam.startsAt else { return false }
+                    return UserTimetableSettings.calendar.isDate(start, inSameDayAs: tick.date)
+                }
+                ToolEntryCard(
+                    title: "考试安排",
+                    subtitle: today ? "今天有考试，查看时间和地点" : (isCustomCampus ? "手动添加或导入考试时间和地点" : "查看考试时间和地点"),
+                    icon: today ? "doc.badge.clock.fill" : "doc.text"
+                ) {
+                    openRoute(.examSchedule)
+                }
             }
+            .onAppear { exams = SchoolDataCache.loadExamSchedule() }
+            .onReceive(NotificationCenter.default.publisher(for: .schoolExamScheduleDidChange)) { _ in
+                exams = SchoolDataCache.loadExamSchedule() }
 
             if !isCustomCampus {
                 ToolEntryCard(title: "教学与培养", subtitle: "查看课程体系与应取学分", icon: "graduationcap.fill") {
@@ -61,7 +72,7 @@ struct ClassroomsSectionView: View {
         VStack(alignment: .leading, spacing: AppSpacing.card) {
             LeafySectionTitle("自习安排", subtitle: "空闲教室查询、图书馆座位预约和校园热力图集中在这里。")
 
-            ToolEntryCard(title: "空闲教室", subtitle: "筛选选定时段空教室", icon: "building.2.crop.circle") {
+            ToolEntryCard(title: "空闲教室", subtitle: "筛选选定时段空教室", icon: "door.left.hand.open") {
                 openRoute(.emptyClassroom)
             }
 
@@ -122,7 +133,22 @@ struct ToolEntryCard: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                LeafyIconBadge(systemName: icon)
+                Group {
+                    switch icon {
+                    case "door.left.hand.open": SFGiant(.floorplan).foregroundStyle(.teal)
+                    case "chair.lounge": SFGiant(.bookshelf).foregroundStyle(.orange)
+                    case "graduationcap.fill": SFGiant(.person.and.board).foregroundStyle(.indigo)
+                    case "doc.badge.clock.fill": Image(systemName: "doc.text.fill").foregroundStyle(.orange)
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: "clock.fill").symbolRenderingMode(.palette).foregroundStyle(
+                                .white,
+                                .red
+                            ).font(.caption).offset(x: 5, y: 3) }
+                    default: Image(systemName: icon).foregroundStyle(AppTheme.accent)
+                    }
+                }.font(.title2.weight(.medium)).symbolRenderingMode(.hierarchical)
+                    .frame(width: 36, height: 36).background(AppTheme.fill, in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.text(title, language: leafyLanguage))

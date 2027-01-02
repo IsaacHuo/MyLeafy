@@ -1042,7 +1042,7 @@ struct CommunityProfileDefaultCover: View {
             endPoint: .bottomTrailing
         )
         .overlay(alignment: .bottomTrailing) {
-            Image(systemName: "leaf.fill")
+            ForestLeaf().frame(width: 72, height: 72)
                 .font(.system(size: 72, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.26))
                 .padding(18)

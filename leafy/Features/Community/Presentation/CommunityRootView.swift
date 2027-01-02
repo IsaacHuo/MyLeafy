@@ -126,6 +126,8 @@ final class CommunityNotificationBadgeViewModel: ObservableObject {
 }
 
 struct CommunityRootView: View {
+    @State private var publication: UUID?
+    @Environment(\.accessibilityReduceMotion) private var reducePublishMotion
     @Environment(\.leafyControlScale) private var leafyControlScale
     @Environment(\.leafyLanguage) private var leafyLanguage
     @Environment(\.leafyThemeColorPreference) private var themeColorPreference
@@ -296,9 +298,20 @@ struct CommunityRootView: View {
                     Task { await refreshUnreadNotificationCount() }
                 }
             }
+            .overlay(alignment: .top) {
+                if let publication {
+                    PublishedNotice().id(publication).padding(.top, 8)
+                        .allowsHitTesting(false)
+                }
+            }
+            .task(id: publication) {
+                guard publication != nil else { return }
+                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                withAnimation(reducePublishMotion ? nil : .easeOut(duration: 0.15)) { publication = nil }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .communityPublishTaskDidFinish)) { notification in
                 if (notification.userInfo?["succeeded"] as? Bool) == true {
-                    operationAlert = .success(L10n.text("帖子已发布。", language: leafyLanguage))
+                    publication = UUID()
                 } else {
                     operationAlert = .failure(
                         (notification.userInfo?["message"] as? String)

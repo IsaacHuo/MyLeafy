@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 import UIKit
 
 struct TimetableTimeScopeSnapshot: Equatable {
-    private let configuration: SemesterRuntimeConfig
+    fileprivate let configuration: SemesterRuntimeConfig
     private let configurations: [SemesterRuntimeConfig]
     private let campusID: CampusID
     private let calendar: Calendar
@@ -333,6 +333,7 @@ enum TimetableTimeScopePresentation: Equatable {
 }
 
 struct TimetableTimeScopeView: View {
+    @Query private var courses: [Course]
     @Environment(\.leafyControlScale) private var leafyControlScale
     @Environment(\.leafyThemeColorPreference) private var themeColorPreference
     @Environment(\.leafyLanguage) private var leafyLanguage
@@ -430,6 +431,22 @@ struct TimetableTimeScopeView: View {
             monthCalendar
             yearStrip
             summaryCards
+            if let end = displayedSnapshot.semesterEndDate,
+               let count = SemesterRecap.days(
+                   courses: courses,
+                   configuration: displayedSnapshot.configuration,
+                   end: end,
+                   now: Date()
+               ) {
+                HStack(spacing: 16) {
+                    ForestSprout().frame(width: 48, height: 48)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("学期回顾").font(.headline)
+                        Text("这个学期，课表里有 \(count) 天安排了课程。").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }.padding().leafyCardStyle()
+            }
         }
     }
 
@@ -1100,5 +1117,22 @@ struct TimetableTimeScopeMonthMarkView: View {
         }
         let displayed = isDisplayed ? "，当前显示" : ""
         return "\(mark.month) 月，\(state)\(displayed)"
+    }
+}
+
+enum SemesterRecap {
+    static func days(courses: [Course], configuration: SemesterRuntimeConfig, end: Date, now: Date) -> Int? {
+        let calendar = UserTimetableSettings.calendar
+        let start = calendar.startOfDay(for: configuration.semesterStartDate)
+        guard configuration.isUsable, calendar.startOfDay(for: now) > end, end >= start else { return nil }
+        var days = Set<Date>()
+        for course in courses
+            where course.sourceSemesterID == configuration.semesterID && (1 ... 7).contains(course.dayOfWeek) {
+            for week in course.weeks where (1 ... SemesterConfig.timetableWeekCapacity).contains(week) {
+                if let day = calendar.date(byAdding: .day, value: (week - 1) * 7 + course.dayOfWeek - 1, to: start),
+                   day <= end { days.insert(day) }
+            }
+        }
+        return days.isEmpty ? nil : days.count
     }
 }

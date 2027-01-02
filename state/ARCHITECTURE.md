@@ -119,7 +119,7 @@ flowchart TB
 
 ### Auth — `Features/Auth/`
 
-`LoginView`：三个入口——北林入口（学号/密码/验证码，登录逻辑由 `Services/SchoolNetworkManager*` 提供）、通用学校入口（邮箱注册/登录，`CustomCampusAuthService`）、免登录入口（`guest` 身份，无账号，`SchoolNetworkManager.persistGuestIdentity`）。另有演示模式。
+`LoginView`：三个入口——北林入口（学号/密码/验证码，登录逻辑由 `Services/SchoolNetworkManager*` 提供）、通用学校入口（邮箱注册/登录，`CustomCampusAuthService`）、「直接进入」（一步进入免登录模式，`guest` 身份，无账号，`SchoolNetworkManager.persistGuestIdentity`）。另有演示模式。
 
 免登录（`guest`）身份：`CampusID.guest` + `CampusIdentityKind.guest`，`isCustom` 为 true 且带独立 scopeKey；数据全部保存在本机，不发起任何后台请求（`SemesterConfig` 远程拉取与 `CommunityPublishCoordinator` 均按能力跳过），无社区能力。
 
@@ -297,6 +297,10 @@ Widget 文案显式读取 App Group 所选语言的资源；时间文本使用 2
 监控源码使用独立 monitor/systemd、SQLite 和 Prometheus，采集网关、Node、主机与允许来源的脱敏日志。管理代理仅向超级管理员开放固定只读查询；采集与发信不阻塞业务 API。HTTP 延迟及告警样本数排除 WebSocket 成功升级的 101，保留访问记录与独立连接数。应用 4xx 保留为诊断日志，后台与日报保留普通阈值告警，即时邮件仅发送明确列出的严重故障。同一事件在原异常邮件获服务商接受且恢复稳定五分钟后发送恢复邮件。端口、保留与验证边界见 [Admin 监控](../docs/engineering/admin-monitoring.md)。
 
 ## 11. 当前行为约束
+
+- iOS 3.3.0 首次启动使用统一欢迎页，用户自行选择学校或直接进入。升级介绍每次安装仅自动展示一次，可从「我的」重新查看。TipKit 全应用每 24 小时最多一次，同一功能只展示一次。图标根据已有数据表现状态，不触发额外教务请求。
+- 课表详情输入停顿后按原课程、原课次及范围保存。空白草稿仅在关闭或切换范围时删除原文。保存失败保留输入，成功后更新小组件。学期回顾按有课日期去重，使用明确的校历结束日期，不把课程天数解释为出勤天数。
+- iOS 应用目标通过 SwiftPM 使用 SF Giant 1.3.0 和 SFGiantBaker。首次构建时核对锁定版本和插件来源，品牌、叶片和主屏幕图标不使用该包的图形。
 
 - 微信小程序登录由 `/v1/miniprogram/auth` 处理，与原生端共用 Better Auth、账号资料、管理后台和注销事务。生产环境须显式开启 `WECHAT_MINIPROGRAM_ENABLED` 并配置有效凭据。已有账号的绑定需要邮件已验证的有效会话。新账号按通用身份创建，微信登录不赋予北林教务或社区权限。运营后台仅展示微信绑定状态，不返回 OpenID 或凭据。
 - 小程序本科教务要求微信登录可用且教务网关配置有效。staging 需指定测试用户，生产环境需显式开启 `BJFU_TEACHING_PRODUCTION_ENABLED`。学校验证码对应服务器内存中的短期 Cookie，同一验证码只能由发起会话提交一次。密码仅参与该次学校登录，学校课表须能确认所选学期才返回。Caddy 与监控只记录固定路由。

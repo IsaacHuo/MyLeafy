@@ -1293,6 +1293,7 @@ struct CommunityLikeButton: View {
 }
 
 struct CommunityFavoriteButton: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     let isFavorited: Bool
     let isLoading: Bool
     let action: (() async -> Void)?
@@ -1319,6 +1320,8 @@ struct CommunityFavoriteButton: View {
         }
         .buttonStyle(.plain)
         .disabled(action == nil || isLoading)
+        .symbolEffect(.bounce, value: isFavorited && !reduced)
+        .sensoryFeedback(.selection, trigger: isFavorited)
         .accessibilityLabel(isFavorited ? L10n.text("取消收藏") : L10n.text("收藏"))
     }
 }

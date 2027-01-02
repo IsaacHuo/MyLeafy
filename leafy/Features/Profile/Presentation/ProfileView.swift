@@ -336,6 +336,12 @@ struct ProfileView: View {
 
     @ViewBuilder
     private var aboutRows: some View {
+        NavigationLink {
+            UpdateHighlights()
+        } label: {
+            ProfileMenuRow(icon: "sparkles", title: "MyLeafy 的新功能")
+        }.profileCompactMenuRow()
+
         Button {
             Task { await checkForUpdate() }
         } label: {
@@ -814,7 +820,7 @@ private struct IconAppearanceSwatch: View {
             )
             .frame(width: size, height: size)
             .overlay(alignment: .center) {
-                Image(systemName: "leaf.fill")
+                ForestLeaf().frame(width: size * 0.52, height: size * 0.52)
                     .font(.system(size: size * 0.52, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.94))
                     .rotationEffect(.degrees(-16))
@@ -1505,7 +1511,7 @@ private struct LeafyGuideAndDataSecurityView: View {
 
     private let chapters = [
         ManualChapter(
-            icon: "leaf.fill",
+            icon: "sparkles",
             title: "开始使用",
             intro: "\(AppBrand.displayName) 面向北京林业大学，根导航包含课表、社区、日迹、校园和我的。",
             rows: [

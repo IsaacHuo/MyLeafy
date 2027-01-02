@@ -5,6 +5,7 @@
 //  Created by IsaacHuo on 2026/4/21.
 //
 
+import TipKit
 import OSLog
 import BackgroundTasks
 import SwiftData
@@ -81,10 +82,28 @@ struct LeafyApp: App {
         .easeInOut(duration: 0.55)
     }
 
+    @AppStorage("introduction330") private var introduced = false
+    @State private var showsUpdate = false
+    @State private var externalLaunch = false
+
+    private var introduction: IntroductionRoute {
+        IntroductionRoute.resolve(
+            completed: introduced,
+            knownUser: returningUser,
+            external: externalLaunch || AppRuntimeEnvironment.isRunningUnitTests
+        )
+    }
+
+    private var returningUser: Bool {
+        networkManager.hasCachedIdentity || UserDefaults.standard.bool(forKey: "hasSeenTimetableOnboarding")
+    }
+
     init() {
         let startupLog = Logger(subsystem: "com.isaachuo.leafy", category: "Startup")
         if !AppRuntimeEnvironment.isRunningUnitTests {
             startupLog.info("App initialization started")
+            do { try Tips.configure([.displayFrequency(.daily)]) }
+            catch { startupLog.error("TipKit configuration failed: \(error.localizedDescription, privacy: .private)") }
         }
         if !AppRuntimeEnvironment.isRunningUnitTests {
             CommunityPostCardGenerator.cleanupStaleRenderedFiles()
@@ -125,8 +144,10 @@ struct LeafyApp: App {
 
     private var presentedRoot: some View {
         Group {
-            if !appNavigation.requiresLoginAfterAccountDeletion,
-               networkManager.hasCachedIdentity || ReviewDemoMode.isEnabled {
+            if introduction == .welcome {
+                LeafyIntroduction { introduced = true }
+            } else if !appNavigation.requiresLoginAfterAccountDeletion,
+                      networkManager.hasCachedIdentity || ReviewDemoMode.isEnabled {
                 ContentView(
                     appNavigation: appNavigation,
                     communityNotificationBadgeViewModel: communityNotificationBadgeViewModel
@@ -136,7 +157,17 @@ struct LeafyApp: App {
             }
         }
         .id(modelContainerRevision)
+        .task {
+            guard introduction == .update else { return }
+            do { try await Task.sleep(for: .milliseconds(550)) } catch { return }
+            guard introduction == .update, externalImportCoordinator.activeBatch == nil else { return }
+            showsUpdate = true
+        }
+        .sheet(isPresented: $showsUpdate) {
+            LeafyIntroduction(update: true) { showsUpdate = false }.onAppear { introduced = true } }
         .onOpenURL { url in
+            externalLaunch = true
+            showsUpdate = false
             if externalImportCoordinator.handle(url: url, isAuthenticated: isAuthenticatedForExternalImport) {
                 return
             }

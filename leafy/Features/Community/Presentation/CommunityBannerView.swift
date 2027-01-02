@@ -246,7 +246,7 @@ private struct CommunityBannerCard: View {
                 default:
                     AppTheme.accent(for: themeColorPreference).opacity(0.08)
                         .overlay {
-                            Image(systemName: "leaf.fill")
+                            ForestLeaf().frame(width: 28, height: 28)
                                 .foregroundStyle(AppTheme.accent(for: themeColorPreference))
                         }
                 }

@@ -66,10 +66,6 @@ struct LoginView: View {
         selectedCampus.connectorKind == .custom
     }
 
-    private var isGuestCampusSelected: Bool {
-        selectedCampus.id == .guest
-    }
-
     private var isLoginDisabled: Bool {
         if isCustomCampusSelected {
             return isLoggingIn
@@ -93,10 +89,7 @@ struct LoginView: View {
                         campusPicker
                             .frame(maxWidth: 360)
 
-                        if isGuestCampusSelected {
-                            guestEntryPanel
-                                .frame(maxWidth: 360)
-                        } else if isCustomCampusSelected {
+                        if isCustomCampusSelected {
                             customAuthModePicker
                                 .frame(maxWidth: 360)
                         } else {
@@ -104,7 +97,7 @@ struct LoginView: View {
                                 .frame(maxWidth: 360)
                         }
 
-                        if !isGuestCampusSelected {
+                        Group {
                             loginForm
                                 .frame(maxWidth: 360)
 
@@ -134,7 +127,7 @@ struct LoginView: View {
             .background(LeafyPageBackground())
             .leafyLoginNavigationChrome()
             .task {
-                if !isCustomCampusSelected, !isGuestCampusSelected {
+                if !isCustomCampusSelected {
                     await fetchCaptcha()
                 }
             }
@@ -148,19 +141,19 @@ struct LoginView: View {
                 handlePasswordChange(newValue)
             }
             .onChange(of: selectedPortal) { _, newValue in
-                guard !isCustomCampusSelected, !isGuestCampusSelected else { return }
+                guard !isCustomCampusSelected else { return }
                 cancelAuthenticationTasks()
                 schoolNetworkManager.currentPortal = newValue
                 restoreSchoolCredential(for: newValue)
                 startCaptchaLoad()
             }
             .onChange(of: scenePhase) { _, newPhase in
-                guard !isCustomCampusSelected, !isGuestCampusSelected else { return }
+                guard !isCustomCampusSelected else { return }
                 guard newPhase == .active else { return }
                 startAutomaticCaptchaRefresh()
             }
             .onChange(of: networkPathObserver.pathUpdateID) { _, _ in
-                guard !isCustomCampusSelected, !isGuestCampusSelected else { return }
+                guard !isCustomCampusSelected else { return }
                 guard scenePhase == .active, networkPathObserver.isPathSatisfied else { return }
                 startAutomaticCaptchaRefresh()
             }
@@ -171,7 +164,7 @@ struct LoginView: View {
             }
             .alert(L10n.text("提示", language: leafyLanguage), isPresented: $showAlert) {
                 Button(L10n.text("确定", language: leafyLanguage)) {
-                    if !isCustomCampusSelected, !isGuestCampusSelected {
+                    if !isCustomCampusSelected {
                         startCaptchaLoad()
                     }
                 }
@@ -190,7 +183,7 @@ struct LoginView: View {
 
             ForEach(CampusCatalog.production) { campus in
                 Button {
-                    selectedCampusID = campus.id
+                    if campus.id == .guest { enterGuestMode() } else { selectedCampusID = campus.id }
                 } label: {
                     HStack(spacing: 12 * leafyControlScale) {
                         Image(systemName: loginEntryIcon(for: campus))
@@ -212,7 +205,9 @@ struct LoginView: View {
 
                         Spacer(minLength: 8 * leafyControlScale)
 
-                        Image(systemName: campus.id == selectedCampusID ? "checkmark.circle.fill" : "circle")
+                        Image(systemName: campus
+                            .id == .guest ? "arrow.right.circle.fill" :
+                            (campus.id == selectedCampusID ? "checkmark.circle.fill" : "circle"))
                             .font(.system(size: 18 * leafyControlScale, weight: .semibold))
                             .foregroundStyle(campus.id == selectedCampusID ? AppTheme.accent : AppTheme.secondaryText
                                 .opacity(0.7))
@@ -223,9 +218,10 @@ struct LoginView: View {
                     .leafyCardStyle()
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier(campus.id == .guest ? "login.guest-enter" : "login.campus.\(campus.id)")
                 .accessibilityLabel(loginEntryTitle(for: campus))
                 .accessibilityValue(
-                    campus.id == selectedCampusID
+                    campus.id == .guest ? loginEntrySubtitle(for: campus) : campus.id == selectedCampusID
                         ? L10n.text("已选择", language: leafyLanguage)
                         : L10n.text("未选择", language: leafyLanguage)
                 )
@@ -238,7 +234,7 @@ struct LoginView: View {
         case .custom:
             return L10n.text("通用学校入口", language: leafyLanguage)
         case .guest:
-            return L10n.text("免登录入口", language: leafyLanguage)
+            return L10n.text("直接进入", language: leafyLanguage)
         case .bjfu:
             return campus.displayName
         }
@@ -249,7 +245,7 @@ struct LoginView: View {
         case .custom:
             return L10n.text("通用学校入口，使用邮箱注册，进入 App 后手动导入数据。", language: leafyLanguage)
         case .guest:
-            return L10n.text("无需账号和密码，数据默认保存在本机，可自行开启 iCloud 同步。", language: leafyLanguage)
+            return L10n.text("无需登录，数据默认保存在本机。可开启 iCloud 同步，不含社区。", language: leafyLanguage)
         case .bjfu:
             return L10n.text("已接入教务系统，可使用校园账号登录。", language: leafyLanguage)
         }
@@ -441,68 +437,6 @@ struct LoginView: View {
     }
 
     @ViewBuilder
-    private var guestEntryPanel: some View {
-        VStack(spacing: 16 * leafyControlScale) {
-            VStack(alignment: .leading, spacing: 8 * leafyControlScale) {
-                Label(L10n.text("免登录模式", language: leafyLanguage), systemImage: "lock.open.fill")
-                    .font(.system(size: 15 * leafyFontScale, weight: .semibold))
-                    .foregroundStyle(AppTheme.primaryText)
-
-                Text(L10n.text(
-                    "无需账号和密码。课表、成绩、考试安排、随记与日程默认保存在本机，可自行开启 iCloud 同步；此模式不连接 MyLeafy 账号或后台，不包含社区。",
-                    language: leafyLanguage
-                ))
-                .microCaption()
-                .foregroundStyle(AppTheme.secondaryText)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(16 * leafyControlScale)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .leafyCardStyle()
-
-            if #available(iOS 26.0, *) {
-                Button {
-                    enterGuestMode()
-                } label: {
-                    HStack(spacing: 10) {
-                        if isEnteringGuest {
-                            ProgressView()
-                        }
-
-                        Text(L10n.text("直接进入", language: leafyLanguage))
-                            .frame(maxWidth: .infinity)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(AppTheme.accent)
-                .disabled(isEnteringGuest)
-                .accessibilityLabel(L10n.text("直接进入免登录模式", language: leafyLanguage))
-                .accessibilityIdentifier("login.guest-enter")
-            } else {
-                Button {
-                    enterGuestMode()
-                } label: {
-                    HStack(spacing: 10) {
-                        if isEnteringGuest {
-                            ProgressView()
-                        }
-
-                        Text(L10n.text("直接进入", language: leafyLanguage))
-                            .frame(maxWidth: .infinity)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(AppTheme.accent)
-                .disabled(isEnteringGuest)
-                .accessibilityLabel(L10n.text("直接进入免登录模式", language: leafyLanguage))
-                .accessibilityIdentifier("login.guest-enter")
-            }
-        }
-    }
-
-    @ViewBuilder
     private var demoModeButton: some View {
         if #available(iOS 26.0, *) {
             Button {
@@ -655,7 +589,7 @@ struct LoginView: View {
         captchaCode = ""
         customSignUpCode = ""
 
-        if isGuestCampusSelected || isCustomCampusSelected {
+        if isCustomCampusSelected {
             prefilledSchoolAccount = nil
             username = ""
             password = ""
@@ -742,7 +676,7 @@ struct LoginView: View {
             return
         }
 
-        guard !isCustomCampusSelected, !isGuestCampusSelected else { return }
+        guard !isCustomCampusSelected else { return }
         let campus = selectedCampusID
         let portal = selectedPortal
         let requestID = UUID()

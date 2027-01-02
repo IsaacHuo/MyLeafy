@@ -503,6 +503,7 @@ struct TimetableExportSheet: View {
                 confirmedLegacyEventIDs: confirmedLegacyEventIDs
             )
             try scope.check()
+            if selectedCategories.contains(.exams) { CampusHint.used(.exam) }
             operationAlert = .success(result.message)
         } catch TimetableCalendarExportError.legacyEventsRequireConfirmation(let identifiers) {
             if scope.isCurrent { legacyConfirmation = CalendarLegacyConfirmation(

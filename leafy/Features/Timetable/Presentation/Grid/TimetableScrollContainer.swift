@@ -515,7 +515,7 @@ struct TimetableScrollContainer<Corner: View, Header: View, Axis: View, GridBody
                     y: clampedYOffset(parent.verticalOffset)
                 )
                 let visibleWeek = week(for: bodyScrollView.contentOffset.x)
-                let shouldAnimateScroll = hasAppliedInitialScrollRequest
+                let shouldAnimateScroll = !UIAccessibility.isReduceMotionEnabled && hasAppliedInitialScrollRequest
                     && (parent.animatesNextWeekScroll || abs(targetWeek - visibleWeek) <= 1)
 
                 if bodyScrollView.contentOffset == targetOffset {

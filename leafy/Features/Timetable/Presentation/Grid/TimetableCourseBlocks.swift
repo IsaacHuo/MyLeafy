@@ -1392,6 +1392,12 @@ struct CourseDetailSheet: View {
     @Query private var reminderSettings: [CourseReminderSetting]
 
     @State private var noteText = ""
+    @State private var savedText = ""
+    @State private var loaded = false
+    @State private var failed = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var savedReminder = 0
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedNoteScope: EditScope = .occurrence
     @State private var selectedReminderScope: EditScope = .occurrence
     @State private var isSavingReminder = false
@@ -1442,7 +1448,8 @@ struct CourseDetailSheet: View {
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("课前提醒")
+                        Label("课前提醒", systemImage: reminderRecord == nil ? "bell" : "bell.fill")
+                            .symbolEffect(.bounce, value: reduced ? 0 : savedReminder)
                             .leafyHeadline()
 
                         Picker("提醒范围", selection: $selectedReminderScope) {
@@ -1494,16 +1501,16 @@ struct CourseDetailSheet: View {
                         Text("课程备注")
                             .leafyHeadline()
 
-                        Picker("备注范围", selection: $selectedNoteScope) {
+                        Picker("备注范围", selection: Binding(get: { selectedNoteScope }, set: { scope in
+                            guard scope != selectedNoteScope, commitNote(leaving: true) else { return }
+                            selectedNoteScope = scope
+                            syncNoteTextForSelectedScope()
+                        })) {
                             ForEach(EditScope.allCases) { scope in
                                 Text(scope.title).tag(scope)
                             }
                         }
                         .pickerStyle(.segmented)
-                        .onChange(of: selectedNoteScope) { _, _ in
-                            syncNoteTextForSelectedScope()
-                        }
-
                         TextField("作业、考试、分组或老师要求", text: $noteText, axis: .vertical)
                             .lineLimit(4, reservesSpace: true)
                             .padding(14)
@@ -1512,29 +1519,17 @@ struct CourseDetailSheet: View {
                                 in: RoundedRectangle(cornerRadius: AppRadius.medium, style: .continuous)
                             )
 
-                        HStack(spacing: 12) {
-                            Button {
-                                saveNote()
-                            } label: {
-                                Label("保存备注", systemImage: "checkmark")
-                                    .leafyBody()
-                                    .frame(maxWidth: .infinity)
+                        HStack {
+                            if failed {
+                                Button("重试保存") { _ = commitNote(leaving: true) }
+                            } else {
+                                Text(noteStatus).font(.caption).foregroundStyle(.secondary)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .tint(AppTheme.accent(for: themeColorPreference))
-
-                            if hasSelectedNote {
-                                Button(role: .destructive) {
-                                    deleteSelectedNote()
-                                } label: {
-                                    Label("删除备注", systemImage: "trash")
-                                        .leafyBody()
-                                        .frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.bordered)
+                            Spacer()
+                            if !noteText.isEmpty {
+                                Button("清空", role: .destructive) { noteText = "" }
                             }
                         }
-
                         Text(selectedNoteScope == .occurrence ? "只会显示在本周这一次课上。" : "会显示在这门课的所有周次上。")
                             .microCaption()
                             .foregroundStyle(AppTheme.secondaryText)
@@ -1547,9 +1542,27 @@ struct CourseDetailSheet: View {
             .background(LeafyPageBackground())
             .navigationTitle("课程详情")
             .leafyInlineNavigationTitle()
-            .task {
-                syncLocalState()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { closeDetail() }.disabled(isSavingReminder)
+                }
             }
+            .onAppear {
+                guard !loaded else { return }
+                syncLocalState()
+                loaded = true
+            }
+            .task(id: noteText) {
+                guard dirty, !trimmed.isEmpty else { return }
+                do { try await Task.sleep(for: .milliseconds(550)) } catch { return }
+                guard !Task.isCancelled else { return }
+                _ = commitNote(leaving: false)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { _ = commitNote(leaving: false) }
+            }
+            .background(NoteDismissGuard(protected: dirty || isSavingReminder, attempt: closeDetail))
+            .sensoryFeedback(.success, trigger: savedReminder)
             .leafyOperationAlert($operationAlert)
         }
     }
@@ -1561,6 +1574,7 @@ struct CourseDetailSheet: View {
             CourseDetailRow(title: "教师", value: L10n.text("未填写"), icon: "person", compact: true)
         } else {
             Button {
+                guard !isSavingReminder, commitNote(leaving: true) else { return }
                 dismiss()
                 appNavigation.openTeacherRating(name: teacherName)
             } label: {
@@ -1617,15 +1631,6 @@ struct CourseDetailSheet: View {
 
     private var occurrenceNoteRecord: CourseOccurrenceNote? {
         occurrenceNotes.first { !$0.isUnassociated && $0.occurrenceKey == occurrenceKey }
-    }
-
-    private var hasSelectedNote: Bool {
-        switch selectedNoteScope {
-        case .occurrence:
-            return occurrenceNoteRecord != nil
-        case .course:
-            return noteRecord != nil
-        }
     }
 
     private var reminderRecord: CourseReminderSetting? {
@@ -1692,6 +1697,8 @@ struct CourseDetailSheet: View {
         case .course:
             noteText = noteRecord?.text ?? ""
         }
+        savedText = trimmed
+        failed = false
     }
 
     private func requireCurrentCourse() throws {
@@ -1714,37 +1721,37 @@ struct CourseDetailSheet: View {
         }
     }
 
-    private func saveNote() {
-        let trimmed = noteText.trimmingCharacters(in: .whitespacesAndNewlines)
+    private var trimmed: String { noteText.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var dirty: Bool { loaded && trimmed != savedText }
+    private var noteStatus: LocalizedStringKey {
+        if !dirty { return savedText.isEmpty ? "自动保存" : "已保存" }
+        return trimmed.isEmpty ? "离开后删除备注" : "正在保存…"
+    }
+
+    private func closeDetail() {
+        if !isSavingReminder && commitNote(leaving: true) { dismiss() }
+    }
+
+    private func commitNote(leaving: Bool) -> Bool {
+        guard dirty else { failed = false; return true }
+        guard NoteSavePolicy.shouldWrite(original: savedText, draft: noteText, leaving: leaving) else { return false }
         do {
             try persistSelectedNote(trimmed)
+            savedText = trimmed
+            failed = false
+            CampusHint.used(.course)
             LeafyWidgetSnapshotBuilder.publish(
                 from: modelContext,
                 isAuthenticated: ActiveCampusContext.networkManager.hasCachedIdentity || ReviewDemoMode.isEnabled
             )
-            operationAlert = .success(trimmed.isEmpty
-                ? L10n.text("备注已清空。", language: leafyLanguage)
-                : L10n.text("备注已保存。", language: leafyLanguage))
+            return true
         } catch {
+            failed = true
             operationAlert = .failure(error.localizedDescription)
+            return false
         }
     }
 
-    private func deleteSelectedNote() {
-        do {
-            try persistSelectedNote("")
-            noteText = ""
-            LeafyWidgetSnapshotBuilder.publish(
-                from: modelContext,
-                isAuthenticated: ActiveCampusContext.networkManager.hasCachedIdentity || ReviewDemoMode.isEnabled
-            )
-            operationAlert = .success(L10n.text("备注已删除。", language: leafyLanguage))
-        } catch {
-            operationAlert = .failure(error.localizedDescription)
-        }
-    }
-
-    @MainActor
     private func saveReminder() async {
         guard !isSavingReminder else { return }
         isSavingReminder = true
@@ -1784,6 +1791,8 @@ struct CourseDetailSheet: View {
                 return
             }
             try scope.check()
+            CampusHint.used(.course)
+            savedReminder += 1
             let disabledMessage = selectedWeek == nil
                 ? L10n.text("已关闭这门课的默认提醒。", language: leafyLanguage)
                 : L10n.text("已关闭本次课的提醒。", language: leafyLanguage)

@@ -196,7 +196,9 @@ struct GradesView: View {
 
     var body: some View {
         AcademicDetailScrollContainer {
-            if grades.isEmpty && !isFetching {
+            if grades.isEmpty && isFetching {
+                AcademicLoadingRows(title: "正在获取成绩")
+            } else if grades.isEmpty {
                 emptyGradesCard
             } else {
                 Button {
@@ -222,7 +224,7 @@ struct GradesView: View {
         .toolbar {
             ToolbarItem(placement: .leafyTrailing) {
                 if isFetching {
-                    ProgressView()
+                    SyncIndicator()
                 } else if isCustomCampus {
                     Menu {
                         Button {
@@ -314,7 +316,7 @@ struct GradesView: View {
     private var emptyGradesCard: some View {
         AcademicDetailCard {
             ContentUnavailableView {
-                Label("暂无成绩缓存", systemImage: "list.bullet.rectangle.portrait")
+                Label("暂无成绩", systemImage: "chart.bar.doc.horizontal").symbolRenderingMode(.hierarchical)
             } description: {
                 Text(isCustomCampus ? "可以从教务系统导出表格后按模板整理；也可以先只使用课表和考试功能。" : "登录教务系统后可获取最新成绩。")
             } actions: {
@@ -806,6 +808,7 @@ private struct OfficialGradeGrid: View {
 }
 
 private struct GradeAnalyticsCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     let summary: GradeCreditSummary?
 
     @Environment(\.leafyLanguage) private var leafyLanguage
@@ -865,6 +868,8 @@ private struct GradeAnalyticsCard: View {
                 .microCaption()
                 .foregroundStyle(AppTheme.secondaryText)
             Text(value)
+                .monospacedDigit().contentTransition(reduced ? .identity : .numericText())
+                .animation(reduced || value == "--" ? nil : .easeOut(duration: 0.28), value: value)
                 .leafyTitle3()
                 .foregroundStyle(isRisk ? AppTheme.danger : AppTheme.primaryText)
             Text(L10n.text(subtitle, language: leafyLanguage))
@@ -1638,6 +1643,7 @@ private struct GradeDetailCard<Content: View>: View {
 }
 
 private struct GradeMetricTile: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.leafyLanguage) private var leafyLanguage
 
     let title: String
@@ -1649,9 +1655,12 @@ private struct GradeMetricTile: View {
             Text(L10n.text(title, language: leafyLanguage))
                 .microCaption()
                 .foregroundStyle(AppTheme.secondaryText)
-            Text(value)
-                .leafyTitle3()
-                .foregroundStyle(AppTheme.primaryText)
+            Text(value).monospacedDigit().contentTransition(reduced ? .identity : .numericText()).animation(
+                reduced || value == "--" ? nil : .easeOut(duration: 0.28),
+                value: value
+            )
+            .leafyTitle3()
+            .foregroundStyle(AppTheme.primaryText)
             Text(L10n.text(subtitle, language: leafyLanguage))
                 .microCaption()
                 .foregroundStyle(AppTheme.tertiaryText)
@@ -2236,7 +2245,7 @@ private struct GradeSummaryShareCard: View {
                         .foregroundStyle(AppTheme.secondaryText)
                 }
                 Spacer()
-                Image(systemName: "leaf.fill")
+                ForestLeaf().frame(width: 22, height: 22)
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(AppTheme.accent)
             }
